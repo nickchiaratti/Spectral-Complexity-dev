@@ -1,0 +1,44 @@
+{
+  "LANDSAT-8": {
+    "alpha": 1.0,
+    "beta": 0.0,
+    "reference": "HLSL30 (anchored)"
+  },
+  "LANDSAT-9": {
+    "alpha": 1.0,
+    "beta": 0.0,
+    "reference": "HLSL30 (anchored)"
+  },
+  "Sentinel-2A": {
+    "alpha": 1.0152035857024668,
+    "beta": -0.3502665589825611,
+    "r_raw": 0.9541646697063106,
+    "r_pif": 0.9612862685953599,
+    "n_pixels": 10236685,
+    "reference": "HLSL30"
+  },
+  "Sentinel-2B": {
+    "alpha": 1.027060943911681,
+    "beta": -0.3187461788959549,
+    "r_raw": 0.9466316577636547,
+    "r_pif": 0.9563832464272357,
+    "n_pixels": 10387886,
+    "reference": "HLSL30"
+  },
+  "Sentinel-2C": {
+    "alpha": 1.0196025567472649,
+    "beta": -0.2078281371715347,
+    "r_raw": 0.9481126577025054,
+    "r_pif": 0.9633147812896602,
+    "n_pixels": 2720258,
+    "reference": "HLSL30"
+  },
+  "Tanager-1": {
+    "alpha": 1.028367980905461,
+    "beta": -4.124352652736197,
+    "r_raw": 0.8673116356247947,
+    "r_pif": 0.8838288938571609,
+    "n_pixels": 2307260,
+    "reference": "HLSL30"
+  }
+}

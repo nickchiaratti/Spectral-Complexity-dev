@@ -1,15 +1,4 @@
-"""
-eval_lab1_illumination.py
-=========================
-Empirical evaluation of illumination invariance on the RIT IMGS-723 airborne
-hyperspectral dataset (sunlit vs. building-shadowed calibration panels, panel-lawn
-boundaries, homogeneous surfaces, shadow edges, and full-scene distributions).
-
-Evaluates three radiometric domains:
-  1. RADIANCE       : Raw calibrated radiance (372 bands)
-  2. ELM_REFL_ALL   : Empirical Line Method surface reflectance (372 bands)
-  3. ELM_REFL_GOOD  : ELM surface reflectance filtered to 430-900 nm (288 high-SNR bands)
-"""
+"""Compare the inverted lateral-height ratio and baseline maxVol by tile size."""
 
 import os
 from pathlib import Path
@@ -23,13 +12,15 @@ import matplotlib.patches as patches
 
 from metrics import extract_tile_heights, compute_metrics_from_heights
 
-
-LAB1_DIR = Path(r"F:\Resilio\IMGS-723-Spectral Image Analysis\Lab1")
+SCRIPT_DIR = Path(__file__).resolve().parent
+RIT_DIR = SCRIPT_DIR.parents[3]
+LAB1_DIR = RIT_DIR / "IMGS-723-Spectral Image Analysis" / "Lab1"
 HSI_HDR = LAB1_DIR / "2017-08-01_14-28-56_000011__061158-066258_radiance_fwd_proj_subset.hdr"
 HSI_BIN = LAB1_DIR / "2017-08-01_14-28-56_000011__061158-066258_radiance_fwd_proj_subset.bin"
 SPECTRA_XLSX = LAB1_DIR / "Spectra_8_01_2017 but with Red-Blue from 2012.xlsx"
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
+TILE_SIZES = (3, 5,6, 7,8)
 
 
 # Paired sunlit vs shadowed ROIs and structural controls
@@ -179,31 +170,159 @@ def compute_paired_ratios(df_roi):
     return pd.DataFrame(out_rows)
 
 
-def evaluate_full_scene(cubes, tile_size=3):
-    """Runs full-scene 3x3 sliding window evaluation on ELM_REFL_GOOD and RADIANCE."""
+def evaluate_full_scene(cube, tile_sizes=TILE_SIZES, max_windows_per_batch=1024):
+    """Evaluate height ratios and baseline maxVol for each requested window size."""
     scene_results = {}
-    for mode in ["ELM_REFL_GOOD", "RADIANCE"]:
-        arr = cubes[mode]
-        bands = arr.shape[2]
-        dark_patch = arr[97:100, 301:304]
-        tau_est = float(np.sqrt(np.sum(np.var(dark_patch, axis=(0, 1)))))
+    height, width, _ = cube.shape
 
-        raw_res = extract_tile_heights(arr, tile_size=tile_size, stride=1, num_endmembers=9, unit_normalize=False)
-        sph_res = extract_tile_heights(arr, tile_size=tile_size, stride=1, num_endmembers=9, unit_normalize=True)
-        m = compute_metrics_from_heights(
-            raw_res["heights"],
-            raw_res["volumes"],
-            raw_res["mean_norm"],
-            bands=bands,
-            sphere_heights=sph_res["heights"],
-            sphere_volumes=sph_res["volumes"],
-            noise_tau=tau_est,
-        )
-        m["mean_norm"] = raw_res["mean_norm"]
-        m["h1"] = raw_res["heights"][..., 1]
-        m["h2"] = raw_res["heights"][..., 2]
-        scene_results[mode] = m
+    for tile_size in tile_sizes:
+        if tile_size < 3 or tile_size > min(height, width):
+            raise ValueError(f"tile_size must be between 3 and {min(height, width)}, got {tile_size}")
+
+        out_height = height - tile_size + 1
+        out_width = width - tile_size + 1
+        rows_per_batch = max(1, max_windows_per_batch // out_width)
+        ratio_map = np.full((out_height, out_width), np.nan, dtype=np.float32)
+        max_vol_map = np.full((out_height, out_width), np.nan, dtype=np.float32)
+        h1_over_lateral_product_map = np.full((out_height, out_width), np.nan, dtype=np.float32)
+
+        for row_start in range(0, out_height, rows_per_batch):
+            row_stop = min(row_start + rows_per_batch, out_height)
+            crop = cube[row_start : row_stop + tile_size - 1]
+            result = extract_tile_heights(
+                crop,
+                tile_size=tile_size,
+                stride=1,
+                num_endmembers=9,
+                unit_normalize=False,
+            )
+            heights = result["heights"]
+            lateral_heights = heights[..., 2:]
+            lateral_sum = np.sum(lateral_heights, axis=-1)
+            np.divide(
+                heights[..., 1],
+                lateral_sum,
+                out=ratio_map[row_start:row_stop],
+                where=np.isfinite(heights[..., 1])
+                & np.isfinite(lateral_sum)
+                & (lateral_sum > 1e-15),
+            )
+            max_vol_map[row_start:row_stop] = np.max(result["volumes"][..., 2:], axis=-1)
+            lateral_product = np.prod(lateral_heights, axis=-1)
+            np.divide(
+                heights[..., 1],
+                lateral_product,
+                out=h1_over_lateral_product_map[row_start:row_stop],
+                where=np.isfinite(heights[..., 1])
+                & np.isfinite(lateral_product)
+                & (lateral_product > 1e-15),
+            )
+
+        scene_results[tile_size] = {
+            "h1_over_lateral_sum": ratio_map,
+            "maxVol": max_vol_map,
+            "h1_over_lateral_product": h1_over_lateral_product_map,
+        }
+
     return scene_results
+
+
+def make_tile_size_spatial_maps(cube, wavelengths, scene_results):
+    """Plot RGB, height ratios, and baseline maxVol for each tile size."""
+    good_wavelengths = np.asarray(wavelengths)
+    bands = [int(np.argmin(np.abs(good_wavelengths - target))) for target in (650, 550, 470)]
+    rgb = np.clip(cube[:, :, bands] / 0.35, 0.0, 1.0) ** 0.7
+
+    ratio_logs = {
+        size: np.log10(np.where(values["h1_over_lateral_sum"] > 0, values["h1_over_lateral_sum"], np.nan))
+        for size, values in scene_results.items()
+    }
+    volume_logs = {
+        size: np.log10(np.maximum(values["maxVol"], 1e-12))
+        for size, values in scene_results.items()
+    }
+    h1_over_lateral_product_logs = {
+        size: np.log10(
+            np.where(
+                values["h1_over_lateral_product"] > 0,
+                values["h1_over_lateral_product"],
+                np.nan,
+            )
+        )
+        for size, values in scene_results.items()
+    }
+    ratio_limits = np.nanpercentile(np.concatenate([arr.ravel() for arr in ratio_logs.values()]), [2, 98])
+    volume_limits = np.nanpercentile(np.concatenate([arr.ravel() for arr in volume_logs.values()]), [2, 98])
+    h1_over_lateral_product_limits = np.nanpercentile(
+        np.concatenate([arr.ravel() for arr in h1_over_lateral_product_logs.values()]),
+        [2, 98],
+    )
+
+    tile_sizes = tuple(scene_results)
+    fig, axes = plt.subplots(3, len(tile_sizes) + 1, figsize=(22, 12))
+    axes[0, 0].imshow(rgb)
+    axes[0, 0].set_title("RGB (ELM reflectance 430-900 nm)")
+    axes[1, 0].axis("off")
+    axes[2, 0].axis("off")
+
+    height, width = cube.shape[:2]
+    for col, tile_size in enumerate(tile_sizes, start=1):
+        half = (tile_size - 1) / 2
+        extent = (half - 0.5, width - tile_size + half + 0.5,
+                  height - tile_size + half + 0.5, half - 0.5)
+
+        ratio_ax = axes[0, col]
+        ratio_image = ratio_ax.imshow(
+            ratio_logs[tile_size],
+            cmap="inferno",
+            vmin=ratio_limits[0],
+            vmax=ratio_limits[1],
+            extent=extent,
+            origin="upper",
+        )
+        ratio_ax.set_title(f"log10(h1 / sum(h2...)), {tile_size}x{tile_size}")
+        fig.colorbar(ratio_image, ax=ratio_ax, fraction=0.046, pad=0.02)
+
+        volume_ax = axes[1, col]
+        volume_image = volume_ax.imshow(
+            volume_logs[tile_size],
+            cmap="inferno",
+            vmin=volume_limits[0],
+            vmax=volume_limits[1],
+            extent=extent,
+            origin="upper",
+        )
+        volume_ax.set_title(f"Baseline maxVol (log10), {tile_size}x{tile_size}")
+        fig.colorbar(volume_image, ax=volume_ax, fraction=0.046, pad=0.02)
+
+        h1_over_product_ax = axes[2, col]
+        h1_over_product_image = h1_over_product_ax.imshow(
+            h1_over_lateral_product_logs[tile_size],
+            cmap="inferno",
+            vmin=h1_over_lateral_product_limits[0],
+            vmax=h1_over_lateral_product_limits[1],
+            extent=extent,
+            origin="upper",
+        )
+        h1_over_product_ax.set_title(
+            f"log10(h1 / prod(h2...h8)), {tile_size}x{tile_size}"
+        )
+        fig.colorbar(h1_over_product_image, ax=h1_over_product_ax, fraction=0.046, pad=0.02)
+
+    for ax in axes.flat:
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xlim(-0.5, width - 0.5)
+        ax.set_ylim(height - 0.5, -0.5)
+
+    fig.suptitle(
+        "Lab 1: Height Ratios and Baseline maxVol Across Sliding-Window Sizes",
+        fontsize=14,
+    )
+    fig.tight_layout()
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(RESULTS_DIR / "lab1_spatial_maps.png", dpi=200)
+    plt.close(fig)
 
 
 def make_diagnostic_plots(cubes, df_roi, df_pairs, scene_results):
@@ -365,42 +484,12 @@ def make_diagnostic_plots(cubes, df_roi, df_pairs, scene_results):
 def run():
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     cubes = load_lab1_cubes()
-    df_roi = evaluate_rois(cubes)
-    df_pairs = compute_paired_ratios(df_roi)
-    scene_results = evaluate_full_scene(cubes, tile_size=3)
-    make_diagnostic_plots(cubes, df_roi, df_pairs, scene_results)
-
-    df_roi.to_csv(RESULTS_DIR / "lab1_roi_metrics.csv", index=False)
-    df_pairs.to_csv(RESULTS_DIR / "lab1_paired_ratios.csv", index=False)
-
-    # Full-scene sunlit vs shadow lawn distribution summary (using NIR brightness threshold on ELM_REFL_GOOD)
-    m_good = scene_results["ELM_REFL_GOOD"]
-    mean_norm = m_good["mean_norm"]
-    # Classify scene tiles into shadow (bottom 20% norm) vs sunlit (top 60% norm, excluding saturated panels)
-    q20, q40, q95 = np.nanpercentile(mean_norm, [20, 40, 95])
-    shad_mask = np.isfinite(mean_norm) & (mean_norm <= q20)
-    sun_mask = np.isfinite(mean_norm) & (mean_norm >= q40) & (mean_norm <= q95)
-
-    dist_rows = []
-    for k, arr in m_good.items():
-        if k in ("mean_norm",):
-            continue
-        sun_med = float(np.nanmedian(arr[sun_mask]))
-        shad_med = float(np.nanmedian(arr[shad_mask]))
-        sun_iqr = float(np.nanpercentile(arr[sun_mask], 75) - np.nanpercentile(arr[sun_mask], 25))
-        shad_iqr = float(np.nanpercentile(arr[shad_mask], 75) - np.nanpercentile(arr[shad_mask], 25))
-        dist_rows.append({
-            "metric": k,
-            "sun_median": sun_med,
-            "shad_median": shad_med,
-            "sun_to_shad_median_ratio": sun_med / shad_med if abs(shad_med) > 1e-30 else np.nan,
-            "sun_iqr": sun_iqr,
-            "shad_iqr": shad_iqr,
-        })
-    df_dist = pd.DataFrame(dist_rows)
-    df_dist.to_csv(RESULTS_DIR / "lab1_scene_sun_vs_shadow_dist.csv", index=False)
-    print("Lab 1 illumination evaluation complete. Results saved to:", RESULTS_DIR)
-    return df_roi, df_pairs, df_dist
+    cube = cubes["ELM_REFL_GOOD"]
+    wavelengths = cubes["wavelengths"][cubes["good_mask"]]
+    scene_results = evaluate_full_scene(cube)
+    make_tile_size_spatial_maps(cube, wavelengths, scene_results)
+    print("Lab 1 tile-size spatial maps saved to:", RESULTS_DIR / "lab1_spatial_maps.png")
+    return scene_results
 
 
 if __name__ == "__main__":

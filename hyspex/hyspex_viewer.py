@@ -20,7 +20,7 @@ import spectral
 # 'maxVol': Original method choosing maximum value of the running products P
 VOLUME_METHOD = '3D'  # Options: '3D', '3EM', 'maxVol'
 SEPARABILITY_THRESHOLD = 0.01  # Minimum h_k threshold fraction: h_crit = SEPARABILITY_THRESHOLD * sqrt(B)
-TILE_SIZES = [9,55,65]#[3,5,7,9,15,25,35,55,65,101,201]# 19,31,41,61,81,101]
+TILE_SIZES = [15,25,35]#[3,5,7,9,15,25,35,55,65,101,201]# 19,31,41,61,81,101]
 NOISE_SOURCES = ['ssd', 'mlr', 'dct', 'mnf']
 
 # Orientation configuration:
@@ -99,6 +99,33 @@ def main():
                 ortho_vis = np.rot90(ortho_vis, k=1, axes=(0, 1))
             else:
                 print(f"Flightline dimensions: {orig_H} lines x {orig_W} samples (aspect ratio {orig_H/orig_W:.2f}). Standard display orientation.")
+
+            intensity_ratio_log_map = None
+            if 'intensity_ratio_map' in grp:
+                ratio_ds = grp['intensity_ratio_map']
+                if ratio_ds.ndim == 3:
+                    intensity_ratio_map = ratio_ds[0].astype(np.float32)
+                elif ratio_ds.ndim == 2:
+                    intensity_ratio_map = ratio_ds[:].astype(np.float32)
+                else:
+                    raise ValueError(
+                        f"Unexpected intensity_ratio_map shape: {ratio_ds.shape}"
+                    )
+                if intensity_ratio_map.shape != (orig_H, orig_W):
+                    raise ValueError(
+                        f"intensity_ratio_map shape {intensity_ratio_map.shape} does not match "
+                        f"the image shape {(orig_H, orig_W)}"
+                    )
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    intensity_ratio_log_map = np.where(
+                        np.isfinite(intensity_ratio_map) & (intensity_ratio_map > 0),
+                        np.log10(intensity_ratio_map),
+                        np.nan,
+                    )
+                if rotate_ccw:
+                    intensity_ratio_log_map = np.rot90(
+                        intensity_ratio_log_map, k=1, axes=(0, 1)
+                    )
             
             tile_sizes = TILE_SIZES
             # Use globally configured NOISE_SOURCES
@@ -781,8 +808,8 @@ def main():
             else:
                 rx_map = compute_rx_map(surface_reflectance_ds, orig_H, orig_W, rotate_ccw)
 
-            # --- Combined Figure: 3 Subplots Vertically Arranged ---
-            fig_analysis, axes_analysis = plt.subplots(2, 1, figsize=(14, 8))
+            # --- Combined Figure: 4 Subplots Vertically Arranged ---
+            fig_analysis, axes_analysis = plt.subplots(4, 1, figsize=(14, 16))
             fig_analysis.canvas.manager.set_window_title(f'Ortho Visual & Spectral Complexity{orientation_tag}')
             fig_analysis.tight_layout(pad=0.1)
             
@@ -826,6 +853,51 @@ def main():
                     axes_analysis[2].legend(loc='upper right')
 
                 axes_analysis[2].axis('off')
+            else:
+                axes_analysis[2].set_title(
+                    f"3. Spectral Diversity Ratio (Not Available){orientation_tag}"
+                )
+                axes_analysis[2].axis('off')
+
+            # Subplot 3: Inverted lateral-height ratio calculated from 6x6 windows.
+            if intensity_ratio_log_map is not None:
+                ratio_values = intensity_ratio_log_map[np.isfinite(intensity_ratio_log_map)]
+                if ratio_values.size > 0:
+                    ratio_vmin, ratio_vmax = np.percentile(ratio_values, [2, 98])
+                    if ratio_vmax == ratio_vmin:
+                        ratio_vmax = ratio_vmin + 1e-5
+                    im_intensity = axes_analysis[3].imshow(
+                        np.ma.masked_invalid(intensity_ratio_log_map),
+                        cmap='inferno',
+                        vmin=ratio_vmin,
+                        vmax=ratio_vmax,
+                    )
+                    fig_analysis.colorbar(
+                        im_intensity, ax=axes_analysis[3], fraction=0.046, pad=0.04
+                    ).set_label("log10(h1 / sum(h2 through h8))")
+                    axes_analysis[3].set_title(
+                        f"4. Intensity Ratio (6x6, h1 / sum(h2 through h8)){orientation_tag}"
+                    )
+                    if len(x_pixels_valid) > 0:
+                        axes_analysis[3].scatter(
+                            x_pixels_valid,
+                            y_pixels_valid,
+                            color='red',
+                            marker='x',
+                            s=50,
+                            linewidth=1.5,
+                            label='Ground Truth',
+                        )
+                        axes_analysis[3].legend(loc='upper right')
+                else:
+                    axes_analysis[3].set_title(
+                        f"4. Intensity Ratio (No Valid Pixels){orientation_tag}"
+                    )
+            else:
+                axes_analysis[3].set_title(
+                    f"4. Intensity Ratio (Not Available; run process_metrics.py){orientation_tag}"
+                )
+            axes_analysis[3].axis('off')
             
             fig_analysis.tight_layout()
             state['fig_analysis'] = fig_analysis

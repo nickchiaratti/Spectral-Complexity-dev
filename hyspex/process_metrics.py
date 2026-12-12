@@ -11,6 +11,8 @@ import spectral
 TILE_SIZE=15
 TILE_SIZES = [3]#[3,5,7,9,11,15,25,35,45,55,65,101]#3,5,7,9,11,15,19,35,55,65,81,101]#[3,5,7,9,11,15,19,35,55,65,81,101]
 NUM_ENDMEMBERS = 20
+INTENSITY_TILE_SIZE = 45
+INTENSITY_NUM_ENDMEMBERS = 9
 CALCULATE_NOISE_STATS = False  # Set to False to skip calculating noise equivalent heights
 
 
@@ -375,8 +377,8 @@ def process_volume_sliding_tile_torch(frame_data, valid_mask=None, tile_size=TIL
     out_w = (width - tile_size) // stride + 1
     L = out_h * out_w
 
-    total_vram = torch.cuda.get_device_properties(device).total_memory
-    target_vram = total_vram * 0.50
+    free_vram, total_vram = torch.cuda.mem_get_info(device)
+    target_vram = min(total_vram * 0.50, free_vram * 0.30)
     overhead_multiplier = 5
     bytes_per_window_compute = overhead_multiplier * bands * N_pixels * BYTES_PER_ELEMENT
     batch_size = max(1, int(target_vram // max(1, bytes_per_window_compute)))
@@ -384,7 +386,7 @@ def process_volume_sliding_tile_torch(frame_data, valid_mask=None, tile_size=TIL
     
     # 3. Dynamic Chunking: We want to unfold on the GPU to leverage massive GPU memory bandwidth.
     # We restrict chunk size to ~30% of VRAM so unfold output comfortably fits.
-    unfold_vram_budget = total_vram * 0.30
+    unfold_vram_budget = min(total_vram * 0.30, free_vram * 0.20)
     bytes_per_window_unfold = bands * N_pixels * BYTES_PER_ELEMENT
     windows_per_chunk = max(1, int(unfold_vram_budget // max(1, bytes_per_window_unfold)))
     
@@ -725,6 +727,119 @@ def process_rx_anomaly_h5_file(file_path):
         print(f"Error processing RX anomaly for {file_path}: {e}")
 
 
+def intensity_ratio_from_heights(heights_map):
+    """Return h1 / sum(h2...) for each pixel, leaving invalid or zero-sum cells NaN."""
+    heights = np.asarray(heights_map, dtype=np.float32)
+    if heights.ndim != 3 or heights.shape[-1] < 3:
+        raise ValueError(f"Expected an HxWxK heights map with K >= 3, got {heights.shape}")
+
+    h1 = heights[..., 1]
+    lateral_sum = np.sum(heights[..., 2:], axis=-1)
+    ratio = np.full(h1.shape, np.nan, dtype=np.float32)
+    np.divide(
+        h1,
+        lateral_sum,
+        out=ratio,
+        where=np.isfinite(h1) & np.isfinite(lateral_sum) & (lateral_sum > 1e-15),
+    )
+    return ratio
+
+
+def process_intensity_ratio_h5_file(file_path):
+    """Compute and save the 6x6, 9-endmember h1/sum(h2...) map in an HDF5 file."""
+    import gc
+    import time
+
+    start_time = time.time()
+    with h5py.File(file_path, "r+") as f:
+        grp, grp_path = get_hsi_data_group(f)
+        if grp is None:
+            raise ValueError(f"Could not find HDFEOS/GRIDS Data Fields in {file_path}")
+        if "surface_reflectance" not in grp:
+            raise ValueError(f"surface_reflectance not found in {grp_path}")
+
+        sr_data = grp["surface_reflectance"]
+        if sr_data.ndim == 4:
+            num_frames, _, height, width = sr_data.shape
+        elif sr_data.ndim == 3:
+            num_frames = 1
+            _, height, width = sr_data.shape
+        else:
+            raise ValueError(f"Unexpected surface_reflectance shape: {sr_data.shape}")
+
+        scale_attr = sr_data.attrs.get("Scale_Factor")
+        scale_factor = float(np.asarray(scale_attr).reshape(-1)[0]) if scale_attr is not None else 1.0
+        fill_value = sr_data.fillvalue
+        spatial_ref = sr_data.attrs.get("spatial_ref")
+        geo_transform = sr_data.attrs.get("GeoTransform")
+
+        dataset_name = "intensity_ratio_map"
+        pending_name = f"{dataset_name}__pending"
+        if pending_name in grp:
+            del grp[pending_name]
+
+        ratio_ds = grp.create_dataset(
+            pending_name,
+            shape=(num_frames, height, width),
+            dtype=np.float32,
+            chunks=(1, min(height, 256), min(width, 256)),
+            compression="gzip",
+            compression_opts=4,
+        )
+        if spatial_ref is not None:
+            ratio_ds.attrs["spatial_ref"] = spatial_ref
+        if geo_transform is not None:
+            ratio_ds.attrs["GeoTransform"] = geo_transform
+        ratio_ds.attrs["tile_size"] = INTENSITY_TILE_SIZE
+        ratio_ds.attrs["num_endmembers"] = INTENSITY_NUM_ENDMEMBERS
+        ratio_ds.attrs["formula"] = "h1 / sum(h2 through h8)"
+        ratio_ds.attrs["description"] = (
+            "Per-window inverted lateral orthogonal-height ratio; no spatial averaging applied."
+        )
+
+        for frame_idx in range(num_frames):
+            print(
+                f"Computing intensity_ratio_map for frame {frame_idx + 1}/{num_frames} "
+                f"({INTENSITY_TILE_SIZE}x{INTENSITY_TILE_SIZE}, "
+                f"{INTENSITY_NUM_ENDMEMBERS} endmembers)..."
+            )
+            raw_frame = sr_data[frame_idx] if sr_data.ndim == 4 else sr_data[:]
+            if fill_value is not None:
+                valid_mask = np.any(raw_frame != fill_value, axis=0)
+                raw_frame[raw_frame == fill_value] = 0.0
+            else:
+                valid_mask = np.all(np.isfinite(raw_frame), axis=0)
+
+            if torch.cuda.is_available():
+                results = process_volume_sliding_tile_torch(
+                    raw_frame,
+                    valid_mask=valid_mask,
+                    tile_size=INTENSITY_TILE_SIZE,
+                    num_endmembers=INTENSITY_NUM_ENDMEMBERS,
+                    scale_factor=scale_factor,
+                )
+                torch.cuda.empty_cache()
+            else:
+                frame_data = raw_frame.astype(np.float32) / scale_factor
+                results = process_volume_sliding_tile(
+                    frame_data,
+                    valid_mask=valid_mask,
+                    tile_size=INTENSITY_TILE_SIZE,
+                    num_endmembers=INTENSITY_NUM_ENDMEMBERS,
+                )
+
+            heights_map = results[f"heights_map_{INTENSITY_TILE_SIZE}x{INTENSITY_TILE_SIZE}"]
+            ratio_ds[frame_idx] = intensity_ratio_from_heights(heights_map)
+            del raw_frame, valid_mask, results, heights_map
+            gc.collect()
+
+        ratio_ds.attrs["processing_duration_seconds"] = time.time() - start_time
+        if dataset_name in grp:
+            del grp[dataset_name]
+        grp.move(pending_name, dataset_name)
+        print(f"Saved {dataset_name} to {grp_path} in {time.time() - start_time:.2f}s.")
+
+
 def process_h5_file(file_path, tile_size=TILE_SIZE, num_endmembers=NUM_ENDMEMBERS):
     import time
     start_time = time.time()
@@ -881,3 +996,4 @@ if __name__ == '__main__':
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
+        process_intensity_ratio_h5_file(h5_file)

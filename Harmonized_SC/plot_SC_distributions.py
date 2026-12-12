@@ -4,14 +4,29 @@ import argparse
 import h5py
 import numpy as np
 import matplotlib.pyplot as plt
+import importlib.util
 from scipy import stats
-import scienceplots
 
-plt.style.use(['science', 'ieee', 'no-latex'])
+try:
+    import scienceplots
+    plt.style.use(['science', 'ieee', 'no-latex'])
+except AttributeError:
+    # Matplotlib >= 3.11 removed matplotlib.style.core.read_style_directory used by scienceplots 2.2.1
+    _sp_spec = importlib.util.find_spec('scienceplots')
+    if _sp_spec is not None and _sp_spec.origin is not None:
+        _styles_dir = os.path.join(os.path.dirname(_sp_spec.origin), 'styles')
+        plt.style.use([
+            os.path.join(_styles_dir, 'science.mplstyle'),
+            os.path.join(_styles_dir, 'journals', 'ieee.mplstyle'),
+            os.path.join(_styles_dir, 'misc', 'no-latex.mplstyle'),
+        ])
 MEDIA_DIR = "./media"
-out_dir = r"F:\Resilio\IMGS 890 Research\JSTARS-Spectral-Complexity\media"
+out_dir = r"C:\satelliteImagery\HLST30"
 #SOURCE_DATA = r"F:\Resilio\IMGS 890 Research\JSTARS-Spectral-Complexity\source_data\HLST_Rochesterv2_Harmonized_SC_EM-7_Norm-None.h5"
 SOURCE_DATA = r"C:\satelliteImagery\HLST30\HLST_Rochesterv2.h5"
+
+NORMALIZED_METRIC = "growing_volume_z_score"
+BASE_METRIC = "growing_volume_map"
 
 def get_file_path(location):
     return SOURCE_DATA
@@ -24,7 +39,7 @@ def generate_publication_plots(target_location='Tait', h5_path=None):
         raise FileNotFoundError(f"Critical Data Integrity Error: Target HDF5 file not found at {h5_path}")
 
     with h5py.File(h5_path, 'r') as h5_file:
-        dset_path = '/HDFEOS/GRIDS/HARMONIZED/Data Fields/sliding_volume_z_score'
+        dset_path = f'/HDFEOS/GRIDS/HARMONIZED/Data Fields/{NORMALIZED_METRIC}'
         if dset_path not in h5_file:
             raise KeyError(f"Critical Data Integrity Error: {dset_path} not found in HDF5 file.")
         
@@ -57,7 +72,7 @@ def generate_publication_plots(target_location='Tait', h5_path=None):
             if len(valid_z) > 0:
                 sensor_z_samples[s_name] = valid_z
 
-        raw_dset_path = '/HDFEOS/GRIDS/HARMONIZED/Data Fields/sliding_volume_map'
+        raw_dset_path = f'/HDFEOS/GRIDS/HARMONIZED/Data Fields/{BASE_METRIC}'
         sensor_raw_samples = {}
         all_raw_list = []
         if raw_dset_path in h5_file and mask_dset is not None:
@@ -102,10 +117,9 @@ def generate_publication_plots(target_location='Tait', h5_path=None):
     ax_z.grid(True, linestyle='--', alpha=0.4)
     ax_z.set_xlim(-4, 4)
     
-    out_z_path = os.path.join(out_dir, "zscore_distributions_aligned.png")
+    out_z_path = os.path.join(out_dir, f"zscore_distributions_aligned_{NORMALIZED_METRIC}.png")
     fig_z.savefig(out_z_path, dpi=600, bbox_inches='tight')
-    eps_z_path = os.path.join(out_dir, "fig9.pdf")
-    fig_z.savefig(eps_z_path, dpi=600,pad_inches=0, bbox_inches='tight')
+
     plt.close(fig_z)
     print(f"Saved {out_z_path}")
 
@@ -185,10 +199,8 @@ def generate_publication_plots(target_location='Tait', h5_path=None):
     # Adjust to make sure xlabel is visible
     fig_raw.subplots_adjust(hspace=0.15)
     
-    out_raw_path = os.path.join(out_dir, "raw_log_distributions_stacked.png")
+    out_raw_path = os.path.join(out_dir, f"raw_log_distributions_stacked_{BASE_METRIC}.png")
     fig_raw.savefig(out_raw_path, dpi=600, pad_inches=0, bbox_inches='tight')
-    out_eps_path = os.path.join(out_dir, "fig8.pdf")
-    fig_raw.savefig(out_eps_path, dpi=600, pad_inches=0, bbox_inches='tight')
     plt.close(fig_raw)
     print(f"Saved {out_raw_path}")
 

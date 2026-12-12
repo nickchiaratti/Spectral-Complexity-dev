@@ -34,7 +34,10 @@ from matplotlib.patches import FancyBboxPatch
 os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
-PUBLIC_DIR = Path(r"F:/Resilio/IMGS 890 Research/spectral-complexity-public")
+SCRIPT_DIR = Path(__file__).resolve().parent
+RESEARCH_DIR = SCRIPT_DIR.parents[2]
+
+PUBLIC_DIR = RESEARCH_DIR / "spectral-complexity-public"
 if str(PUBLIC_DIR) not in sys.path:
     sys.path.insert(0, str(PUBLIC_DIR))
 
@@ -44,7 +47,7 @@ import plot_stratified_benchmark_results as pbench
 # USER CONFIGURATION PARAMETERS (Adjust for fine-tuning in IDE)
 # ==============================================================================
 H5_PATH = r"C:/satelliteImagery/HLST30/HLST_Rochesterv2.h5"
-OUTPUT_DIR = r"F:/Resilio/IMGS 890 Research/darpa/2026-11-30"
+OUTPUT_DIR = str(RESEARCH_DIR / "darpa" / "2026-11-30")
 OUTPUT_FILENAME = "slide3_sc3em_vs_original_sc.png"
 
 PRIMARY_INPUT = "/GROW_Z_CHIP_BENCHMARK"     # SC-3EM(Averaged)-CCM (tau=0.005, Geom. Mean)
@@ -186,7 +189,8 @@ def generate_slide3_figure():
                       markeredgecolor="black", markersize=5.0, label=r"$p < 0.01$ (McNemar)"),
     ]
     ax_a1.set_ylabel(r"$P_{\mathrm{CD,tgt}}$ (\%)")
-    ax_a1.set_ylim(-3, 105)
+    #ax_a1.set_ylim(-3, 105)
+    ax_a1.set_yscale('log')
     ax_a1.set_title(r"\textbf{Land-Cover Class Sensitivity}", pad=7)
     ax_a1.grid(True, linestyle=":", alpha=0.45)
     ax_a1.tick_params(axis="x", labelbottom=False)
@@ -204,6 +208,7 @@ def generate_slide3_figure():
         ax.set_ylabel(r"$\Delta P_{\mathrm{CD,tgt}}$ (\%)")
         ax.set_xlabel(r"Target Mixture Fraction $f$ (\%)")
         ax.set_xlim(-2, 103)
+        
         ax.set_ylim(-14, 32)
         ax.set_yticks([-10, 0, 10, 20, 30])
         ax.set_yticklabels([f"{y:+d}" if y != 0 else "0" for y in [-10, 0, 10, 20, 30]])
@@ -259,7 +264,8 @@ def generate_slide3_figure():
         cat_handles.append(mlines.Line2D([], [], color=col, lw=2.2, label=gname))
 
     ax_b1.set_ylabel(r"$P_{\mathrm{CD,tgt}}$ (\%)")
-    ax_b1.set_ylim(-3, 105)
+    #ax_b1.set_ylim(-3, 105)
+    ax_b1.set_yscale('log')
     ax_b1.set_title(r"\textbf{Target Material Category Sensitivity}", pad=7)
     ax_b1.grid(True, linestyle=":", alpha=0.45)
     ax_b1.tick_params(axis="x", labelbottom=False)
