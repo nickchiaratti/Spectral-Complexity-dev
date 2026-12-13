@@ -1,0 +1,30 @@
+digraph {
+	rankdir=TB
+	nodesep=0.5 ranksep=0.75
+	dpi=300 size="10,10"
+{rank=source; "start_1";}{rank=same; "expr_2";}{rank=same; "if_3";}{rank=same; "expr_4";}{rank=same; "call_5";}{rank=same; "function_6";}{rank=same; "expr_7";}{rank=same; "expr_8";}{rank=same; "if_end_9";}{rank=sink; "end_10";}	subgraph cluster_functions {
+		color=green fontsize=16 label=Functions style=dashed
+		function_6 [label="Function: main" fontsize=12 shape=ellipse]
+		expr_7 [label=Expression fontsize=12 shape=box]
+		function_6 -> expr_7 [label="" color=black fontsize=10 style=solid]
+		expr_8 [label=Expression fontsize=12 shape=box]
+		expr_7 -> expr_8 [label="" color=black fontsize=10 style=solid]
+	}
+	subgraph cluster_main {
+		color=blue fontsize=16 label="Main Code" style=dashed
+		start_1 [label=Start fontsize=12 shape=ellipse]
+		expr_2 [label=Expression fontsize=12 shape=box]
+		start_1 -> expr_2 [label="" color=black fontsize=10 style=solid]
+		if_3 [label="If: __name__ == '__main__'" fontsize=12 shape=diamond]
+		expr_2 -> if_3 [label="" color=black fontsize=10 style=solid]
+		expr_4 [label="Expression: sys.exit(main())" fontsize=12 shape=box]
+		if_3 -> expr_4 [label="" color=black fontsize=10 style=solid]
+		call_5 [label="Call: main()" fontsize=12 shape=box]
+		expr_4 -> call_5 [label="Arg Call" color=black fontsize=10 style=solid]
+		call_5 -> function_6 [label=Call color=black fontsize=10 style=dashed]
+		if_end_9 [label="If End" fontsize=12 shape=circle]
+		expr_4 -> if_end_9 [label="" color=black fontsize=10 style=solid]
+		end_10 [label=End fontsize=12 shape=ellipse]
+		if_end_9 -> end_10 [label="" color=black fontsize=10 style=solid]
+	}
+}
