@@ -1,0 +1,128 @@
+(base) PS F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev> & C:/Users/nnn_s/anaconda3/envs/ResearchEnv/python.exe "f:/Resilio/IMGS 890 Research/Spectral-Complexity-dev/spectral_complexity_tests/annular_volume/run_archB1_3em_fullstrip.py"
+================================================================================================================
+Architecture B1-Direct (Vol_5^{3EM} + 1-px 4-Bar Annulus) Full-Strip EVAL_STRIDE=1 Benchmark
+================================================================================================================
+Hardware      : NVIDIA GeForce RTX 3090 (24.00 GB VRAM, 82 SMs) + 16-thread CPU
+Dataset       : 7706 x 665 @ 1 cm GSD | retained N_bands = 416 / 487
+
+--- STEP 0: Fail-Fast Integrity Verifications & 200-Row Hardware Benchmark ---
+  [Verify] GPU Vol_5^3EM vs growing_volume_test/SpecComplex.py : max rel_err = 9.449e-08
+  [Verify] CPU Vol_5^3EM vs growing_volume_test/SpecComplex.py : max rel_err = 9.499e-08
+  [Verify] Scaling consistency Vol(X/sqrt(B)) vs Vol(X)/B      : max rel_err = 1.108e-07
+  [Verify] S_B1_direct 0.3x reflectance scaling invariance     : max rel_err = 2.987e-08
+  [Verify] GPU R_LRX_lit (M=1776) vs FP64 solve                : max rel_err = 1.184e-04
+  [Verify] GPU PCA_res_lit (M=1776) vs FP64 SVD                : max rel_err = 2.386e-04
+  [Bench ] 200-row EVAL_STRIDE=1 Vol_5^3EM (W_in=17): CUDA GPU = 1.106s | 16-core Numba CPU est = 4.94s (4.5x GPU speedup)
+
+  [R_LRX_lit Sample-Support & Shrinkage Diagnostic]
+    stride=1 (M=1776) lam=0.01 | cond_raw=3.16e+10 -> cond_reg=3.79e+04 | Z_prim= 466.1, Z_med= 521.5 | Brush P99.5/Med= 4.10        
+    stride=1 (M=1776) lam=0.05 | cond_raw=3.16e+10 -> cond_reg=7.27e+03 | Z_prim= 243.9, Z_med= 258.2 | Brush P99.5/Med= 4.53        
+    stride=2 (M= 456) lam=0.01 | cond_raw=3.42e+11 -> cond_reg=3.79e+04 | Z_prim= 446.9, Z_med= 505.4 | Brush P99.5/Med= 4.28        
+    stride=2 (M= 456) lam=0.05 | cond_raw=3.42e+11 -> cond_reg=7.27e+03 | Z_prim= 237.4, Z_med= 255.0 | Brush P99.5/Med= 4.55        
+  -> Selected literature R_LRX_lit config: RING_STRIDE=2 (M=456 > B=416, full-rank, identical cond_reg=3.79e+04), lam=0.01
+
+--- STAGE 1: Empirical Window-Ratio (rho) & Annulus-Density Calibration ---
+  [Stage 1 Window-Ratio Sweep — Regime B (Budget-Capped Sparse) Summary]
+    W_in= 3 (|W_in|=   9) | n_bar= 4 | |Omega|= 16 (space=4.00px, |Om|/|W|=1.78) | Prim(rho=0.22): Z=  0.09, Pk/C=3.11 | Med(rho=0.12): Z= -1.56, Pk/C=29.76 | Brush P99.5/Med=3.02
+    W_in= 5 (|W_in|=  25) | n_bar=12 | |Omega|= 48 (space=1.27px, |Om|/|W|=1.92) | Prim(rho=0.37): Z=  0.50, Pk/C=2.07 | Med(rho=0.20): Z= -1.96, Pk/C=26.58 | Brush P99.5/Med=2.44
+    W_in= 9 (|W_in|=  81) | n_bar= 8 | |Omega|= 32 (space=2.57px, |Om|/|W|=0.40) | Prim(rho=0.67): Z=  1.62, Pk/C=1.57 | Med(rho=0.36): Z= -2.02, Pk/C=15.75 | Brush P99.5/Med=2.19
+    W_in=13 (|W_in|= 169) | n_bar= 9 | |Omega|= 36 (space=2.75px, |Om|/|W|=0.21) | Prim(rho=0.96): Z=  0.92, Pk/C=1.75 | Med(rho=0.53): Z=  1.55, Pk/C=1.65 | Brush P99.5/Med=2.04
+    W_in=17 (|W_in|= 289) | n_bar=11 | |Omega|= 44 (space=2.60px, |Om|/|W|=0.15) | Prim(rho=1.26): Z=  3.02, Pk/C=1.18 | Med(rho=0.69): Z=  5.48, Pk/C=1.11 | Brush P99.5/Med=1.95
+    W_in=21 (|W_in|= 441) | n_bar=12 | |Omega|= 48 (space=2.73px, |Om|/|W|=0.11) | Prim(rho=1.55): Z=  1.95, Pk/C=1.45 | Med(rho=0.85): Z=  5.25, Pk/C=1.29 | Brush P99.5/Med=1.87
+    W_in=25 (|W_in|= 625) | n_bar=14 | |Omega|= 56 (space=2.62px, |Om|/|W|=0.09) | Prim(rho=1.85): Z=  1.75, Pk/C=1.45 | Med(rho=1.01): Z=  6.66, Pk/C=1.11 | Brush P99.5/Med=1.83
+    W_in=29 (|W_in|= 841) | n_bar=16 | |Omega|= 64 (space=2.53px, |Om|/|W|=0.08) | Prim(rho=2.15): Z=  2.00, Pk/C=1.32 | Med(rho=1.17): Z=  3.37, Pk/C=1.69 | Brush P99.5/Med=1.81
+    W_in=35 (|W_in|=1225) | n_bar=18 | |Omega|= 72 (space=2.59px, |Om|/|W|=0.06) | Prim(rho=2.59): Z=  2.39, Pk/C=1.31 | Med(rho=1.42): Z=  5.37, Pk/C=1.31 | Brush P99.5/Med=1.76
+  -> Empirically selected primary scale W_in_opt = 17 (rho_prim = 1.26) | medium-object scale W_in_med = 25 (rho_med = 1.01, Regime B)
+
+--- STAGE 2: Full-Strip EVAL_STRIDE = 1 Execution (7706 x 665) ---
+  [Chunk 1/5] rows    0:1600 (761009 valid px) | elapsed=870.6s | ETA=3322.5s
+  [Chunk 2/5] rows 1600:3200 (775982 valid px) | elapsed=1762.2s | ETA=2481.4s
+  [Chunk 3/5] rows 3200:4800 (762032 valid px) | elapsed=2664.4s | ETA=1613.1s
+  [Chunk 4/5] rows 4800:6400 (747149 valid px) | elapsed=3455.3s | ETA=705.1s
+  [Chunk 5/5] rows 6400:7706 (599947 valid px) | elapsed=3993.5s | ETA=  0.0s
+  Saved HDF5    : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\archB1_3em_fullstrip_results.h5 (142.8 MB) in 4.8s
+
+--- STAGE 3: Full-Strip Analysis, Anomaly Catalog & 300 DPI Figures ---
+  Generated   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\fig1_stage1_rho_and_annulus_ratio.png (1.27 MB)
+  Generated   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\fig2_fullstrip_maps_overview.png (32.66 MB)
+  Generated   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\fig3_three_regime_parity_and_nongaussian.png (0.62 MB)
+  Generated   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\fig4_fullstrip_anomaly_catalog_chips.png (4.88 MB)
+  Generated   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\archB1_3em_fullstrip_results.h5 (142.82 MB)
+
+====================================================================================================================
+SUMMARY 1 — HARDWARE, ALGEBRAIC VERIFICATION, & FULL-STRIP (EVAL_STRIDE=1) RUNTIMES
+====================================================================================================================
+  GPU vs growing_volume_test/SpecComplex.py rel_err : 9.449e-08
+  CPU vs growing_volume_test/SpecComplex.py rel_err : 9.499e-08
+  Scaling Vol(X/sqrt(416)) vs Vol(X)/416 rel_err    : 1.108e-07
+  S_B1_direct 0.3x reflectance scaling rel_err      : 2.987e-08
+  GPU R_LRX_lit / PCA_res_lit vs FP64 rel_err       : 1.184e-04 / 2.386e-04
+  200-row benchmark (W_in=17)                       : GPU=1.106s vs CPU=4.94s (4.5x)
+  Full-strip runtime [load_h5             ]         :  39.41s
+  Full-strip runtime [V_raw_3em_opt       ]         :  56.25s
+  Full-strip runtime [B1_direct_nbar7     ]         :   4.70s
+  Full-strip runtime [B1_direct_budget    ]         :   5.89s
+  Full-strip runtime [B1_direct_fullbar   ]         :  12.31s
+  Full-strip runtime [B1_direct_medobj    ]         : 2339.96s
+  Full-strip runtime [R_LRX_and_PCA_lit   ]         : 1522.03s
+  Full-strip runtime [save_h5             ]         :   4.81s
+  Total end-to-end wall time                        : 4141.54s
+
+====================================================================================================================
+SUMMARY 2A — STAGE 1 WINDOW-RATIO (rho = W_in / D_diag) TABLE [Regime B Budget-Capped Sparse]
+====================================================================================================================
+W_in | |W_in| | n_bar | |Om| | |Om|/|W| | rho_prim |  Z_prim |  Pk/C_p | rho_med |   Z_med |  Pk/C_m | Brush P99.5/Med
+--------------------------------------------------------------------------------------------------------------------
+   3 |      9 |     4 |   16 |    1.778 |     0.22 |    0.09 |    3.11 |    0.12 |   -1.56 |   29.76 |           3.021
+   5 |     25 |    12 |   48 |    1.920 |     0.37 |    0.50 |    2.07 |    0.20 |   -1.96 |   26.58 |           2.441
+   9 |     81 |     8 |   32 |    0.395 |     0.67 |    1.62 |    1.57 |    0.36 |   -2.02 |   15.75 |           2.192
+  13 |    169 |     9 |   36 |    0.213 |     0.96 |    0.92 |    1.75 |    0.53 |    1.55 |    1.65 |           2.039
+  17 |    289 |    11 |   44 |    0.152 |     1.26 |    3.02 |    1.18 |    0.69 |    5.48 |    1.11 |           1.948
+  21 |    441 |    12 |   48 |    0.109 |     1.55 |    1.95 |    1.45 |    0.85 |    5.25 |    1.29 |           1.873
+  25 |    625 |    14 |   56 |    0.090 |     1.85 |    1.75 |    1.45 |    1.01 |    6.66 |    1.11 |           1.832
+  29 |    841 |    16 |   64 |    0.076 |     2.15 |    2.00 |    1.32 |    1.17 |    3.37 |    1.69 |           1.805
+  35 |   1225 |    18 |   72 |    0.059 |     2.59 |    2.39 |    1.31 |    1.42 |    5.37 |    1.31 |           1.761
+
+========================================================================================================
+SUMMARY 2B — STAGE 1 ANNULUS PIXEL-COUNT RATIO (|Omega| / |W_in|) TABLE [Fixed W_in_opt = 17]
+========================================================================================================
+Config       | n_bar | Thick | |Omega| | |Om|/|W_in| |   Z_prim | Brush Vol | Dirt-Brush W | ms/10k px
+--------------------------------------------------------------------------------------------------------
+1px n=4      |     4 |     1 |      16 |       0.055 |     2.45 |     2.185 |        0.402 |     11.07
+1px n=7      |     7 |     1 |      28 |       0.097 |     2.60 |     2.006 |        0.406 |     14.34
+1px n=10     |    10 |     1 |      40 |       0.138 |     3.61 |     1.952 |        0.368 |     16.60
+1px n=11     |    11 |     1 |      44 |       0.152 |     3.02 |     1.948 |        0.361 |     18.11
+1px n=14     |    14 |     1 |      56 |       0.194 |     3.15 |     1.914 |        0.339 |     21.59
+1px n=20     |    20 |     1 |      80 |       0.277 |     2.55 |     1.890 |        0.307 |     28.43
+1px n=27     |    27 |     1 |     108 |       0.374 |     2.78 |     1.862 |        0.279 |     38.65
+2px full     |    27 |     2 |     216 |       0.747 |     2.11 |     1.793 |        0.204 |     71.19
+3px full     |    27 |     3 |     324 |       1.121 |     2.26 |     1.729 |        0.156 |    587.26
+4px full     |    27 |     4 |     432 |       1.495 |     2.53 |     1.714 |        0.129 |    951.37
+
+==============================================================================================================================       
+SUMMARY 3 — FULL-STRIP (7706 x 665, EVAL_STRIDE=1) 3-REGIME PARITY, NON-GAUSSIANITY, & TARGET CONTRAST TABLE
+==============================================================================================================================       
+Method             | D-Sun |Δ| | D-Sun W | Sun-Shd |Δ| | Sun-Shd W | Bnd P99.5 | Br P99.5/M | %Sat0.2% | Dirt P99.5 | Dirt P99.9     
+------------------------------------------------------------------------------------------------------------------------------       
+log10_V_raw        |     1.213 |   1.184 |       0.312 |     0.417 |      0.84 |      -0.53 |    17.3% |       0.58 |       1.26     
+B1_direct_nbar7    |     0.246 |   0.289 |       0.194 |     0.219 |      3.97 |       1.93 |    16.8% |       4.17 |       7.55     
+B1_direct_budget   |     0.181 |   0.242 |       0.203 |     0.241 |      3.72 |       1.86 |    17.8% |       4.12 |       7.78     
+B1_direct_fullbar  |     0.066 |   0.185 |       0.215 |     0.261 |      3.53 |       1.79 |    18.2% |       3.98 |       8.13     
+B1_direct_medobj   |     0.315 |   0.401 |       0.119 |     0.150 |      4.03 |       1.75 |    11.5% |       6.10 |       9.90     
+R_LRX_lit          |     0.248 |   0.995 |       0.798 |     1.837 |      8.04 |       4.79 |    90.8% |      12.18 |     193.81     
+PCA_res_lit        |     0.127 |   0.246 |       0.711 |     0.963 |      4.25 |       3.05 |    90.3% |       5.99 |      19.23     
+
+==============================================================================================================================       
+SUMMARY 4 — FULL-STRIP NON-SATURATED ANOMALY CATALOG (A1–A8, EVAL_STRIDE=1)
+==============================================================================================================================       
+ID  | Global (r,c)  | Zone         | Role                    |  Area | Z_B1bud | Z_B1med |    Z_RX |  Z_PCA | Vis/NDVI/SWIR    |  MaxR
+------------------------------------------------------------------------------------------------------------------------------       
+A1  | ( 568, 470)  | North Brush  | North Brush (B1-Adv)    |    41 |    7.39 |   -0.05 |   -0.23 |   0.00 | 0.10/0.25/0.41   |  0.58
+A2  | (2225, 542)  | Central Dirt | Dirt Target (Consensus) |   613 |    8.48 |   16.57 |    1.29 |   1.43 | 0.22/0.10/0.38   |  0.68
+A3  | (2398, 543)  | Central Dirt | Dirt Target (Consensus) |   330 |   16.10 |    8.34 |    2.12 |   1.33 | 0.18/0.11/0.45   |  0.94
+A4  | (2496, 568)  | Central Dirt | Dirt Target (Consensus) |   115 |    2.47 |   13.61 |  129.63 |  43.51 | 0.03/0.60/0.10   |  0.40
+A5  | (3652, 452)  | South Brush  | Brush (RX-Only Clutter) |    32 |    1.57 |    2.62 |  328.38 |  32.08 | 0.11/0.06/0.28   |  0.51
+A6  | (3959, 383)  | South Brush  | Brush (RX-Only Clutter) |    37 |    3.95 |    3.73 |  623.29 |  38.02 | 0.10/0.07/0.32   |  0.55
+A7  | (4878, 463)  | South Brush  | South Brush (B1-Adv)    |    92 |    9.67 |    3.16 |    4.53 |   2.36 | 0.05/0.61/0.21   |  0.58
+A8  | (7351,  99)  | South Brush  | Brush (RX-Only Clutter) |    31 |    0.27 |   -0.04 |  326.72 |  19.37 | 0.11/0.31/0.49   |  0.94
+==============================================================================================================================    
