@@ -1,0 +1,81 @@
+======================================================================================================================
+Subtask B: Full-Strip ROC / Cluster-Level FROC Analysis & Test-Lead Briefing Package (Full-Annulus B1-Direct)
+======================================================================================================================
+W13 Companion HDF5 (RO) : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\archB1_w13_fullstrip.h5
+Reference HDF5 (RO)     : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs\archB1_3em_fullstrip_results.h5
+Raw HySpex HDF5 (RO)    : C:\satelliteImagery\hyspex\20250910_GE18\dual\HySpex_Ortho_Stack_10092025_ge18_1cm_3_01.h5
+Output Directory        : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs
+Loaded HDF5 layers in 0.43s | Computed in-memory W13_GausS1 & W17_GausS2 in 0.54s
+Spatial domain (swath_eroded_w13) : 3,391,696 px | Cal panel excl (P1+P2+P3): 59,972 px | Target excl (19 objs): 56,795 px | Clean H0 pixels: 3,285,600 px
+Computed exact ROC + 30-threshold Cluster-Level FROC for 7 detectors in 13.16s
+
+--- PART 1A: Object-Level Partial ROC-AUC Summary (Normalized to [0, 1]) ---
+Detector           | N9 <=0.1%  N9 <=1%  N9 <=5% | N15 <=0.1% N15 <=1% N15 <=5% | N19 <=0.1% N19 <=1% N19 <=5%
+--------------------------------------------------------------------------------------------------------------------
+W13_full_Raw       |    0.5189   0.9083   0.9817 |     0.6176   0.9160   0.9832 |     0.6108   0.9102   0.9820
+W13_full_GausS1    |    0.3761   0.8590   0.9718 |     0.5257   0.8582   0.9716 |     0.5160   0.7851   0.9547
+W13_full_GausS2    |    0.3329   0.7756   0.9551 |     0.4832   0.8044   0.9609 |     0.4851   0.7402   0.9399
+W13_full_GausS3    |    0.3548   0.7425   0.9468 |     0.4667   0.7747   0.9539 |     0.4725   0.7167   0.9349
+W17_full_GausS2    |    0.3265   0.8369   0.9674 |     0.5039   0.8330   0.9341 |     0.5019   0.7627   0.9026
+R_LRX_lit          |    0.9827   0.9983   0.9997 |     0.9212   0.9532   0.9906 |     0.8867   0.9579   0.9916
+PCA_res_lit        |    0.9719   0.9972   0.9994 |     0.9551   0.9955   0.9991 |     0.9156   0.9916   0.9983
+
+--- PRIMARY FULL-ANNULUS B1 SELECTION RUBRIC (Tier 2 = 14/15 Confirmed Workload & BU1-BU4 Recall) ---
+Candidate          | T2 NonGlint | T2 AllUnk | T2 BU/4 | N15 pAUC1% | N19 pAUC1%
+--------------------------------------------------------------------------------
+W13_full_GausS1    |         245 |       327 |     2/4 |     0.8582 |     0.7851
+W13_full_Raw       |         319 |       412 |     3/4 |     0.9160 |     0.9102
+W13_full_GausS2    |         405 |       567 |     2/4 |     0.8044 |     0.7402
+-> Auto-selected Primary Briefing Detector: W13_full_GausS1
+
+--- PART 2: Operating Threshold Tiers (W13_full_GausS1 vs. R_LRX_lit) ---
+Detector         | Tier                 |   Tau Z |   P_FA,up |  Conf | Unconf | Unk All | NonGlint | VegGlint | Missed Confirmed
+----------------------------------------------------------------------------------------------------------------------------
+W13_full_GausS1  | Tier 1 (High-Conf)   |    2.99 |   0.00277 | 13/15 |    2/4 |     243 |      180 |       63 | T8,L5
+W13_full_GausS1  | Tier 2 (Balanced)    |    2.79 |   0.00391 | 14/15 |    2/4 |     327 |      245 |       82 | L5
+W13_full_GausS1  | Tier 3 (Full-Recall) |    2.38 |   0.00809 | 15/15 |    2/4 |     645 |      496 |      149 | None
+R_LRX_lit        | Tier 1 (High-Conf)   |  405.81 |   0.00004 | 13/15 |    2/4 |      11 |        1 |       10 | T7,L5
+R_LRX_lit        | Tier 2 (Balanced)    |  352.59 |   0.00007 | 14/15 |    2/4 |      15 |        3 |       12 | L5
+R_LRX_lit        | Tier 3 (Full-Recall) |   15.36 |   0.00684 | 15/15 |    4/4 |    1081 |      377 |      704 | None
+
+Sampled raw 416-band 3x3 reflectance metrics for 623 objects/candidates in 204.20s
+
+Tier 2 Non-Glint Unknown Summary : 423 clusters (Consensus B1+RX = 15, In-Shadow = 160)
+Tier 3 Top-50 Export Subset      : 43 non-glint clusters (Consensus B1+RX = 0, In-Shadow = 16)
+
+--- TOP 24 NON-GLINT UNKNOWN CANDIDATES (W13_full_GausS1) ---
+ID    | T | Zone         | User(x,y)   | H5(r,c)     | Area |   Z_B1 |     Z_RX |   Vis |  NDVI |  SWIR | Shad | Cons
+--------------------------------------------------------------------------------------------------------------------
+U1    | 1 | Central_Dirt | (1952,213) | (1952,451) |  179 |  10.18 |    106.2 | 0.182 |  0.31 | 0.438 |    N |    N
+U2    | 1 | Central_Dirt | (2163, 96) | (2163,568) |  183 |   6.50 |     66.1 | 0.199 |  0.10 | 0.461 |    N |    N
+U3    | 1 | South_Brush  | (6987,499) | (6987,165) |  110 |   6.41 |      8.0 | 0.027 |  0.82 | 0.097 |    Y |    N
+U4    | 1 | Central_Dirt | (2222,487) | (2222,177) |  210 |   6.23 |    227.9 | 0.177 |  0.12 | 0.401 |    N |    N
+U5    | 1 | North_Brush  | ( 570,193) | ( 570,471) |   62 |   6.03 |      4.0 | 0.066 |  0.31 | 0.297 |    Y |    N
+U6    | 1 | Central_Dirt | (2404,181) | (2404,483) |   88 |   5.96 |      8.5 | 0.158 |  0.12 | 0.418 |    N |    N
+U7    | 1 | Central_Dirt | (2988,149) | (2988,515) |  189 |   5.94 |    537.4 | 0.190 |  0.13 | 0.473 |    N |    Y
+U8    | 1 | South_Brush  | (3948,561) | (3948,103) |  114 |   5.90 |     46.7 | 0.069 |  0.67 | 0.316 |    Y |    N
+U9    | 1 | North_Brush  | (1901, 78) | (1901,586) |   54 |   5.84 |    614.1 | 0.148 |  0.47 | 0.322 |    N |    Y
+U10   | 1 | North_Brush  | (1878, 92) | (1878,572) |   68 |   5.67 |      5.0 | 0.186 |  0.12 | 0.470 |    N |    N
+U11   | 1 | North_Brush  | ( 679,375) | ( 679,289) |   85 |   5.60 |     18.1 | 0.086 |  0.53 | 0.305 |    N |    N
+U12   | 1 | South_Brush  | (4369,251) | (4369,413) |   45 |   5.46 |     50.2 | 0.026 |  0.54 | 0.119 |    Y |    N
+U13   | 1 | South_Brush  | (3996,394) | (3996,270) |   90 |   5.38 |     52.8 | 0.132 |  0.46 | 0.404 |    N |    N
+U14   | 1 | South_Brush  | (3604,264) | (3604,400) |  104 |   5.24 |     20.5 | 0.080 |  0.67 | 0.322 |    Y |    N
+U15   | 1 | South_Brush  | (7394,276) | (7394,388) |   58 |   5.22 |     25.5 | 0.027 |  0.71 | 0.112 |    Y |    N
+U16   | 1 | South_Brush  | (5433,426) | (5433,238) |   38 |   5.20 |     52.0 | 0.134 |  0.30 | 0.582 |    N |    N
+U17   | 1 | South_Brush  | (7201,499) | (7201,165) |   50 |   5.09 |     13.1 | 0.034 |  0.57 | 0.149 |    Y |    N
+U18   | 1 | South_Brush  | (3238,309) | (3238,355) |   43 |   5.01 |     57.8 | 0.057 |  0.47 | 0.255 |    Y |    N
+U19   | 1 | South_Brush  | (7231,569) | (7231, 95) |   64 |   4.91 |      8.1 | 0.084 |  0.57 | 0.267 |    N |    N
+U20   | 1 | South_Brush  | (5830,269) | (5830,395) |  131 |   4.91 |    420.4 | 0.118 |  0.31 | 0.519 |    N |    Y
+U21   | 1 | South_Brush  | (6273,330) | (6273,334) |  110 |   4.89 |      9.5 | 0.055 |  0.38 | 0.280 |    Y |    N
+U22   | 1 | North_Brush  | ( 628,224) | ( 628,440) |   60 |   4.88 |    679.8 | 0.120 |  0.51 | 0.250 |    N |    Y
+U23   | 1 | South_Brush  | (6416,278) | (6416,386) |   75 |   4.83 |     24.3 | 0.090 |  0.52 | 0.309 |    N |    N
+U24   | 1 | Central_Dirt | (2979,251) | (2979,413) |  127 |   4.79 |    116.5 | 0.358 |  0.09 | 0.787 |    N |    N
+
+Generated 4 publication-ready 300 DPI figures in 13.10s:
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\figB1_fullstrip_roc_and_froc.png (903.9 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\figB2_test_lead_detection_map.png (24784.6 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\figB3_test_lead_unknown_contact_sheet.png (1586.6 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\figB4_top_unknown_spectra.png (2728.1 KB)
+Exported Test-Lead CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\test_lead_candidate_table.csv (623 rows)
+Saved Runtime Summary  : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\stepB_run_summary.txt
+Total Subtask B time   : 232.84s
