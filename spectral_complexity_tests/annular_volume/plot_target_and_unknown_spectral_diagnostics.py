@@ -58,6 +58,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from hyspex_band_mask import (
+    EXCLUDED_WINDOWS_NM,
+    EXPECTED_CLEAN_BANDS,
+    WL_MAX_NM,
+    WL_MIN_NM,
+    get_hyspex_clean_band_mask,
+)
 from stepA_fullstrip_w13_and_target_audit import (
     EXISTING_FULLSTRIP_H5,
     FULL_STRIP_WIDTH,
@@ -543,30 +550,49 @@ def plot_diagnostic_figure(
     ax_hm.tick_params(labelsize=8.0)
 
     # -------------------------------------------------------------------------
-    # Row 2: Full-Width Combined Thin-Line Spectra (All 487 Native Wavelengths)
+    # Row 2: Full-Width Combined Thin-Line Spectra (All Stored HySpex Bands)
     # -------------------------------------------------------------------------
-    # 1) Shade excluded bands from 416-band mask in light gray
-    for idx_ex, (lo_nm, hi_nm) in enumerate(excl_intervals):
+    n_native = int(wl_all.size)
+    n_ret = int(wl_kept.size)
+    n_excl = n_native - n_ret
+    shade_intervals = excl_intervals if excl_intervals else list(EXCLUDED_WINDOWS_NM)
+    excl_lbl = (
+        f"Excluded bands ({n_excl}/{n_native})"
+        if n_excl > 0
+        else "Excluded windows (pre-pruned in H5)"
+    )
+
+    # 1) Shade excluded atmospheric/splice windows in light gray
+    for idx_ex, (lo_nm, hi_nm) in enumerate(shade_intervals):
         ax_sp.axvspan(
             lo_nm, hi_nm, color="0.72", alpha=0.22, zorder=0,
-            label="Excluded bands (71 of 487)" if idx_ex == 0 else None,
+            label=excl_lbl if idx_ex == 0 else None,
         )
 
     # 2) Subtle reference lines at y = 0.0 and y = 1.0
     ax_sp.axhline(0.0, color="0.35", ls="--", lw=0.85, alpha=0.65, zorder=1)
     ax_sp.axhline(1.0, color="0.35", ls="--", lw=0.85, alpha=0.65, zorder=1)
 
-    # 3) Plot all Omega pixels first (steel blue), then all W_in pixels on top (crimson)
+    # 3) Plot all Omega pixels first (steel blue), then all W_in pixels on top (crimson),
+    #    breaking lines across wavelength gaps (> 15 nm) if bands were pre-pruned in HDF5.
     om_specs = spec_info["om_specs"]
     win_specs = spec_info["win_specs"]
-    ax_sp.plot(wl_all, om_specs.T, color="#1f77b4", lw=0.45, alpha=0.22, zorder=2)
-    ax_sp.plot(wl_all, win_specs.T, color="#d62728", lw=0.45, alpha=0.18, zorder=3)
+    gap_splits = np.where(np.diff(wl_all) > 15.0)[0] + 1
+    wl_segs = np.split(np.arange(n_native), gap_splits)
+    for seg_idx in wl_segs:
+        if seg_idx.size == 0:
+            continue
+        ax_sp.plot(wl_all[seg_idx], om_specs[:, seg_idx].T, color="#1f77b4", lw=0.45, alpha=0.22, zorder=2)
+        ax_sp.plot(wl_all[seg_idx], win_specs[:, seg_idx].T, color="#d62728", lw=0.45, alpha=0.18, zorder=3)
 
     if SHOW_MEDIANS:
         om_med = np.nanmedian(om_specs, axis=0)
         win_med = np.nanmedian(win_specs, axis=0)
-        ax_sp.plot(wl_all, om_med, color="#0b4f82", lw=1.7, ls="--", zorder=5)
-        ax_sp.plot(wl_all, win_med, color="#8b0000", lw=1.7, ls="--", zorder=6)
+        for seg_idx in wl_segs:
+            if seg_idx.size == 0:
+                continue
+            ax_sp.plot(wl_all[seg_idx], om_med[seg_idx], color="#0b4f82", lw=1.7, ls="--", zorder=5)
+            ax_sp.plot(wl_all[seg_idx], win_med[seg_idx], color="#8b0000", lw=1.7, ls="--", zorder=6)
 
     # 4) Set y-limits from retained bands so atmospheric spikes do not compress signal
     y_lo = max(-0.25, min(-0.04, spec_info["ret_min"] - 0.03))
@@ -601,7 +627,7 @@ def plot_diagnostic_figure(
     sp_handles = [
         Line2D([0], [0], color="#d62728", lw=1.4, label=f"W_in pixels (n={spec_info['n_win']}/169)"),
         Line2D([0], [0], color="#1f77b4", lw=1.4, label=f"Ω 4-bar pixels (n={spec_info['n_om']}/92)"),
-        Rectangle((0, 0), 1, 1, facecolor="0.72", alpha=0.35, edgecolor="none", label="Excluded bands (71/487)"),
+        Rectangle((0, 0), 1, 1, facecolor="0.72", alpha=0.35, edgecolor="none", label=excl_lbl),
         Line2D([0], [0], marker="v", color="w", markerfacecolor="#FF6F00", markeredgecolor="black", ms=5.5, lw=0, label="Top-3 |Δmax| retained bands"),
     ]
     if SHOW_MEDIANS:
@@ -613,7 +639,7 @@ def plot_diagnostic_figure(
     diag_text = (
         f"Sat (≥0.995): W_in={spec_info['sat_win']}/{spec_info['n_win']} | Ω={spec_info['sat_om']}/{spec_info['n_om']}\n"
         f"Neg (<0.000): W_in={spec_info['neg_win']}/{spec_info['n_win']} | Ω={spec_info['neg_om']}/{spec_info['n_om']}\n"
-        f"Top-3 |max(W_in)-max(Ω)| (416 ret): {spike_str}"
+        f"Top-3 |max(W_in)-max(Ω)| ({n_ret} ret): {spike_str}"
     )
     ax_sp.text(
         0.992, 0.965, diag_text, transform=ax_sp.transAxes,
@@ -623,7 +649,7 @@ def plot_diagnostic_figure(
     )
 
     ax_sp.grid(True, alpha=0.22)
-    ax_sp.set_xlabel("Wavelength (nm) — All 487 Native HySpex Bands (Gray = Excluded 71 Bands)", fontsize=8.8)
+    ax_sp.set_xlabel(f"Wavelength (nm) — All {n_native} Native HySpex Bands (Gray = Excluded {n_excl} Bands)", fontsize=8.8)
     ax_sp.set_ylabel("Surface Reflectance", fontsize=8.8)
     ax_sp.set_title(
         f"Combined Pixel Spectra at Peak (r={r_pk}, c={c_pk}): All {spec_info['n_win']} W_in + {spec_info['n_om']} Ω Pixels",
@@ -663,9 +689,10 @@ def main() -> None:
     meta = inspect_h5_metadata(H5_PATH)
     wl_all, keep_band = resolve_native_wavelengths_nm(H5_PATH, meta)
     wl_kept = wl_all[keep_band]
-    if wl_all.size != 487 or wl_kept.size != 416:
+    if wl_all.size < EXPECTED_CLEAN_BANDS or wl_kept.size != EXPECTED_CLEAN_BANDS:
         raise RuntimeError(
-            f"Unexpected band counts: native={wl_all.size} (expected 487), retained={wl_kept.size} (expected 416)."
+            f"Unexpected band counts: stored={wl_all.size} (expected >= {EXPECTED_CLEAN_BANDS}), "
+            f"retained={wl_kept.size} (expected {EXPECTED_CLEAN_BANDS})."
         )
     excl_intervals = find_excluded_wavelength_intervals(wl_all, keep_band)
     dr_in, dc_in, dr_om, dc_om = build_w13_regime_c_stencils()
@@ -681,7 +708,7 @@ def main() -> None:
     with h5py.File(OUT_W13_H5, "r") as hf13:
         b1_raw = hf13["maps/B1_w13_fullbar"][:]
         vol_in_map = hf13["maps/V_raw_3em_w13"][:]
-        vol_om_map = hf13["maps/Vol_omega_w13_fullbar"][:]
+        vol_om_map = hf13["maps/Vol_Omega_w13_fullbar"][:]
         swath_w13 = hf13["masks/swath_eroded_w13"][:] == 1
 
     with h5py.File(EXISTING_FULLSTRIP_H5, "r") as hf_ref:
@@ -787,8 +814,8 @@ def main() -> None:
 
     with h5py.File(H5_PATH, "r") as hf_raw:
         ds_refl = hf_raw["HDFEOS/GRIDS/HYSPEX/Data Fields/surface_reflectance"]
-        if ds_refl.ndim != 4 or ds_refl.shape[1] != 487:
-            raise ValueError(f"Expected 4D [T,487,H,W] reflectance cube, got {ds_refl.shape}")
+        if ds_refl.ndim != 4 or ds_refl.shape[1] != wl_all.size:
+            raise ValueError(f"Expected 4D [T,{wl_all.size},H,W] reflectance cube, got {ds_refl.shape}")
 
         done_cnt = 0
         for gname, gdir, grecs in groups:

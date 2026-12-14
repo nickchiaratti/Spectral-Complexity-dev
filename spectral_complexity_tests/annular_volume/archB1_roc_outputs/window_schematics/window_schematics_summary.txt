@@ -14,15 +14,10 @@ window_B1_w13_budget     |  169 (13) |      23 |    25 |      36 |      0.2130
 window_B1_w17_budget     |  289 (17) |      27 |    29 |      44 |      0.1522
 window_RLRX_PCA_lit      |    9 ( 3) |      25 |    49 |     456 |     50.6667
 
-Exported 10 vector/PNG schematic files in 3.09s:
-  - fig_win_B1_w13_fullbar.png (232.5 KB)
-  - fig_win_B1_w13_fullbar.pdf (44.3 KB)
-  - fig_win_B1_w13_budget.png (204.2 KB)
-  - fig_win_B1_w13_budget.pdf (38.0 KB)
-  - fig_win_B1_w17_budget.png (200.4 KB)
-  - fig_win_B1_w17_budget.pdf (39.9 KB)
-  - fig_win_RLRX_PCA_lit.png (324.4 KB)
-  - fig_win_RLRX_PCA_lit.pdf (77.5 KB)
+Exported 5 vector/PNG schematic files in 1.78s:
+  - fig_win_B1_w13_fullbar.png (227.0 KB)
+  - fig_win_B1_w13_budget.png (200.1 KB)
+  - fig_win_B1_w17_budget.png (194.5 KB)
+  - fig_win_RLRX_PCA_lit.png (322.9 KB)
   - fig_win_comparison_B1_vs_RLRX.png (524.8 KB)
-  - fig_win_comparison_B1_vs_RLRX.pdf (104.5 KB)
 Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs\window_schematics\window_schematics_summary.txt

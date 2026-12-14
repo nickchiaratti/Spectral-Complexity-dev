@@ -7,13 +7,16 @@ pixel-accurate 2D schematics of the implemented annular & literature baseline wi
   2. `window_B1_w13_budget`  : Sparse B1-Direct Regime B (W_in=13, t_guard=5, n_bar=9,  |Omega|=36)
   3. `window_B1_w17_budget`  : Secondary B1-Direct Regime B (W_in=17, t_guard=5, n_bar=11, |Omega|=44)
   4. `window_RLRX_PCA_lit`   : Literature R_LRX_lit / PCA_res_lit (W_in=3, W_guard=25, W_out=49, stride=2, M=456)
+  5. `window_ArchC_3x3_g25_sq1px` : Architecture C Vol_5^{3EM} (W_in=3, W_guard=25, W_out=27, closed 1-px square, |Omega|=104)
 
-Exports standalone single-panel figures and a 1x3 comparison figure in both
-300 DPI PNG and vector PDF under `archB1_roc_outputs/window_schematics/`.
+Exports standalone single-panel figures and comparison figures in 300 DPI PNG
+and vector PDF under `archB1_roc_outputs/window_schematics/` (B1 / R_LRX) and
+`archC_methodology/` (Architecture C).
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import time
@@ -37,6 +40,7 @@ if hasattr(sys.stdout, "reconfigure"):
 # =============================================================================
 SCRIPT_DIR = Path(__file__).resolve().parent
 OUT_DIR = SCRIPT_DIR / "archB1_roc_outputs" / "window_schematics"
+ARCHC_OUT_DIR = SCRIPT_DIR / "archC_methodology"
 
 SHOW_TARGET_OVERLAY: bool = True       # Toggle 12 x 7 px (11.9 x 6.4 cm) primary target outline
 TARGET_W_PX: int = 12                  # Cross-track major extent (px = cm at 1 cm GSD)
@@ -44,6 +48,8 @@ TARGET_H_PX: int = 7                   # Along-track minor extent (px = cm at 1 
 
 COMPARISON_W_IN: int = 13              # Switch comparison panels (a)/(b) between W_in=13 and W_in=17
 MATCH_PHYSICAL_SCALE: bool = False     # False: equal visual fill per panel | True: locked 1:1 px scale
+RENDER_ARCHC_VS_RLRX_PAIR: bool = True # Render 1x2 Architecture C vs. R-LRX comparison figure
+ARCHC_PAIR_MATCH_PHYSICAL_SCALE: bool = True  # Lock 1:1 physical scale in Architecture C vs. R-LRX pair
 EXPORT_SVG: bool = False               # Optional vector SVG alongside 300 DPI PNG + vector PDF
 
 GRID_PAD_PX: int = 2                   # Gridlines extend 2 px beyond W_out on all 4 sides
@@ -189,8 +195,8 @@ WINDOW_SPECS: list[WindowSpec] = [
     WindowSpec(
         key="window_B1_w13_fullbar",
         out_stem="fig_win_B1_w13_fullbar",
-        title="Full 1-px 4-Bar Annulus (B1-Direct, Regime C: $W_{\\mathrm{in}}=13$, $|\\Omega|=92$)",
-        short_title="B1-Direct Full 1-px 4-Bar ($W_{\\mathrm{in}}=13$, $|\\Omega|=92$)",
+        title="1-px 4-Bar Annulus ($W_{\\mathrm{in}}=13$, $|\\Omega|=92$)",
+        short_title="1-px 4-Bar Annulus ($W_{\\mathrm{in}}=13$, $|\\Omega|=92$)",
         kind="4bar",
         w_in=13,
         w_guard=23,
@@ -204,8 +210,8 @@ WINDOW_SPECS: list[WindowSpec] = [
     WindowSpec(
         key="window_B1_w13_budget",
         out_stem="fig_win_B1_w13_budget",
-        title="Sparse 1-px 4-Bar Annulus (B1-Direct, Regime B: $W_{\\mathrm{in}}=13$, $|\\Omega|=36$)",
-        short_title="B1-Direct Sparse 1-px 4-Bar ($W_{\\mathrm{in}}=13$, $|\\Omega|=36$)",
+        title="Sparse 1-px 4-Bar Annulus ($W_{\\mathrm{in}}=13$, $|\\Omega|=36$)",
+        short_title="Sparse 1-px 4-Bar Annulus ($W_{\\mathrm{in}}=13$, $|\\Omega|=36$)",
         kind="4bar",
         w_in=13,
         w_guard=23,
@@ -219,8 +225,8 @@ WINDOW_SPECS: list[WindowSpec] = [
     WindowSpec(
         key="window_B1_w17_budget",
         out_stem="fig_win_B1_w17_budget",
-        title="Secondary 1-px 4-Bar Annulus (B1-Direct, Regime B: $W_{\\mathrm{in}}=17$, $|\\Omega|=44$)",
-        short_title="B1-Direct Sparse 1-px 4-Bar ($W_{\\mathrm{in}}=17$, $|\\Omega|=44$)",
+        title="Sparse 1-px 4-Bar Annulus ($W_{\\mathrm{in}}=17$, $|\\Omega|=44$)",
+        short_title="Sparse 1-px 4-Bar Annulus ($W_{\\mathrm{in}}=17$, $|\\Omega|=44$)",
         kind="4bar",
         w_in=17,
         w_guard=27,
@@ -234,8 +240,8 @@ WINDOW_SPECS: list[WindowSpec] = [
     WindowSpec(
         key="window_RLRX_PCA_lit",
         out_stem="fig_win_RLRX_PCA_lit",
-        title="Literature Baseline Ring (R-LRX / Local PCA: $W_{\\mathrm{in}}=3$, $W_{\\mathrm{out}}=49$, $M=456$)",
-        short_title="Literature R-LRX / Local PCA ($W_{\\mathrm{in}}=3$, $W_{\\mathrm{out}}=49$, $M=456$)",
+        title="Baseline Ring (R-LRX / Local PCA: $W_{\\mathrm{in}}=3$, $W_{\\mathrm{out}}=49$, $M=456$)",
+        short_title="R-LRX / Local PCA ($W_{\\mathrm{in}}=3$, $W_{\\mathrm{out}}=49$, $M=456$)",
         kind="ring",
         w_in=3,
         w_guard=25,
@@ -247,6 +253,46 @@ WINDOW_SPECS: list[WindowSpec] = [
         omega_sub="Stride 2 ($W_{\\mathrm{out}}\\setminus W_{\\mathrm{guard}}$)\n$M=456$ px ($50.7\\times |W_{\\mathrm{in}}|$)",
     ),
 ]
+
+ARCHC_SPEC = WindowSpec(
+    key="window_ArchC_3x3_g25_sq1px",
+    out_stem="fig_win_ArchC_3x3_g25_sq1px",
+    title="Architecture C: Spectral-Domain Annular Union Window ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$)",
+    short_title="Architecture C ($3\\times 3$ / $25\\times 25$ / $27\\times 27$, $|\\Omega|=104$)",
+    kind="ring",
+    w_in=3,
+    w_guard=25,
+    w_out=27,
+    t_guard=11,
+    ring_stride=1,
+    expected_omega=104,
+    omega_label="1-px Square Annulus ($\\Omega$)",
+    omega_sub="Closed ring (all 4 corners)\n$|\\Omega|=104$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=113$)",
+)
+
+
+def verify_archc_geometry(spec: WindowSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Fail-fast verification of Architecture C pixel counts, closed corners, and disjoint union."""
+    dr_in, dc_in, dr_om, dc_om = resolve_spec_offsets(spec)
+    in_set = set(zip(dr_in.tolist(), dc_in.tolist()))
+    om_set = set(zip(dr_om.tolist(), dc_om.tolist()))
+
+    ho = spec.w_out // 2
+    hi = spec.w_in // 2
+    expected_corners = {(-ho, -ho), (-ho, ho), (ho, -ho), (ho, ho)}
+    n_guard_excl = spec.w_guard * spec.w_guard - spec.w_in * spec.w_in
+
+    if len(in_set) != 9 or not np.all(np.maximum(np.abs(dr_in), np.abs(dc_in)) <= hi):
+        raise AssertionError(f"{spec.key}: W_in must satisfy max(|dr|, |dc|) <= {hi} with 9 pixels.")
+    if len(om_set) != 104 or not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) == ho):
+        raise AssertionError(f"{spec.key}: Omega must satisfy max(|dr|, |dc|) == {ho} with 104 pixels.")
+    if not expected_corners.issubset(om_set):
+        raise AssertionError(f"{spec.key}: missing closed-square corner pixels {expected_corners - om_set}.")
+    if not in_set.isdisjoint(om_set) or len(in_set | om_set) != 113:
+        raise AssertionError(f"{spec.key}: |Omega U W_in| must equal 113 disjoint pixels.")
+    if n_guard_excl != 616 or (spec.w_guard - spec.w_in) // 2 != 11:
+        raise AssertionError(f"{spec.key}: guard band must exclude 616 pixels with t_guard=11 px/side.")
+    return dr_in, dc_in, dr_om, dc_om
 
 
 def resolve_spec_offsets(spec: WindowSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -536,6 +582,9 @@ def draw_window_schematic(
     # Top-Right: Outer Annulus Omega
     if spec.kind == "4bar":
         om_anchor = (hw_gd - 2.0, hw_gd + 0.5)
+    elif spec.w_out - spec.w_guard == 2:
+        # 1-px closed square ring: anchor along right edge so all 4 corner pixels remain unobstructed
+        om_anchor = (0.5 * (hw_gd + hw_out), hw_gd - 1.0)
     else:
         om_anchor = (0.5 * (hw_gd + hw_out), 0.5 * (hw_gd + hw_out))
     _draw_leader_callout(
@@ -592,11 +641,18 @@ def draw_window_schematic(
     ax.set_title(panel_title, fontsize=9.8 if compact_fonts else 10.6, fontweight="bold", pad=6.0)
 
 
-def _save_multi_format(fig: plt.Figure, out_dir: Path, stem: str) -> list[Path]:
-    """Save figure in 300 DPI PNG + vector PDF (plus SVG if EXPORT_SVG is True)."""
+def _save_multi_format(
+    fig: plt.Figure,
+    out_dir: Path,
+    stem: str,
+    include_pdf: bool = False,
+) -> list[Path]:
+    """Save figure in 300 DPI PNG (plus vector PDF when requested, and SVG if EXPORT_SVG is True)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
-    formats = [("png", 300), ("pdf", None)]
+    formats: list[tuple[str, int | None]] = [("png", 300)]
+    if include_pdf:
+        formats.append(("pdf", None))
     if EXPORT_SVG:
         formats.append(("svg", None))
     for ext, dpi in formats:
@@ -609,93 +665,246 @@ def _save_multi_format(fig: plt.Figure, out_dir: Path, stem: str) -> list[Path]:
     return saved
 
 
+def render_archc_schematics(spec_map: dict[str, WindowSpec]) -> list[Path]:
+    """
+    Render Architecture C standalone schematic (with bottom formula callout box)
+    and optional 1x2 Architecture C vs. R-LRX physical-scale comparison figure
+    under `ARCHC_OUT_DIR` in both 300 DPI PNG and vector PDF.
+    """
+    ARCHC_OUT_DIR.mkdir(parents=True, exist_ok=True)
+    dr_in, _, dr_om, _ = verify_archc_geometry(ARCHC_SPEC)
+    n_guard_excl = ARCHC_SPEC.w_guard * ARCHC_SPEC.w_guard - ARCHC_SPEC.w_in * ARCHC_SPEC.w_in
+    n_union = int(dr_in.size + dr_om.size)
+
+    print("\n--- Verified Architecture C Window Configuration ---")
+    print(f"{'Key':28s} | {'|W_in|':>8s} | {'W_guard':>7s} | {'W_out':>5s} | {'|Omega|':>7s} | {'|Om U W_in|':>11s}")
+    print("-" * 82)
+    print(
+        f"{ARCHC_SPEC.key:28s} | {dr_in.size:4d} ({ARCHC_SPEC.w_in:2d}) | "
+        f"{ARCHC_SPEC.w_guard:7d} | {ARCHC_SPEC.w_out:5d} | {dr_om.size:7d} | {n_union:11d}"
+    )
+    print(
+        f"  Guard band : t_guard = {ARCHC_SPEC.t_guard} px/side ({n_guard_excl} excluded px) | "
+        f"Corners included: (+/-{ARCHC_SPEC.w_out // 2}, +/-{ARCHC_SPEC.w_out // 2})"
+    )
+
+    saved: list[Path] = []
+
+    # 1. Standalone Architecture C schematic (~7.0 x 7.2 in) with bottom formula callout box
+    fig = plt.figure(figsize=(7.0, 7.2), constrained_layout=True)
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 0.16], hspace=0.02)
+    ax = fig.add_subplot(gs[0])
+    ax_formula = fig.add_subplot(gs[1])
+    ax_formula.axis("off")
+
+    draw_window_schematic(
+        ax,
+        ARCHC_SPEC,
+        panel_title="3×3 Core | 25×25 Guard | Complete 1-px Square Annulus (1 cm GSD)",
+        show_target=SHOW_TARGET_OVERLAY,
+    )
+    # Style panel title as crisp subtitle directly beneath main figure title
+    ax.set_title(
+        "3×3 Core | 25×25 Guard | Complete 1-px Square Annulus (1 cm GSD)",
+        fontsize=9.0,
+        fontweight="medium",
+        color="#4A5568",
+        pad=4.0,
+    )
+    fig.suptitle(
+        ARCHC_SPEC.title,
+        fontsize=11.0,
+        fontweight="bold",
+        color="#1A202C",
+    )
+
+    formula_line = (
+        r"$S_{\mathrm{ArchC}} = \sqrt{\frac{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega \cup W_{\mathrm{in}})}"
+        r"{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega)}}$"
+    )
+    summary_line = (
+        r"$|W_{\mathrm{in}}| = 9$ px   |   $|\Omega| = 104$ px (1-px closed square)   |   "
+        r"$|\Omega \cup W_{\mathrm{in}}| = 113$ px"
+    )
+    ax_formula.text(
+        0.5,
+        0.52,
+        f"{formula_line}\n{summary_line}",
+        ha="center",
+        va="center",
+        fontsize=9.6,
+        color="#1A202C",
+        linespacing=1.75,
+        bbox=dict(
+            boxstyle="round,pad=0.55",
+            facecolor="#F7FAFC",
+            edgecolor="#CBD5E0",
+            linewidth=1.1,
+        ),
+        transform=ax_formula.transAxes,
+    )
+
+    saved.extend(_save_multi_format(fig, ARCHC_OUT_DIR, ARCHC_SPEC.out_stem, include_pdf=True))
+    plt.close(fig)
+
+    # 2. Optional 1 x 2 Side-by-Side Comparison: Architecture C vs. Literature R-LRX / Local PCA
+    if RENDER_ARCHC_VS_RLRX_PAIR:
+        rlrx_spec = spec_map["window_RLRX_PCA_lit"]
+        pair_specs = [ARCHC_SPEC, rlrx_spec]
+        shared_hw = (
+            max(s.w_out / 2.0 + GRID_PAD_PX for s in pair_specs)
+            if ARCHC_PAIR_MATCH_PHYSICAL_SCALE
+            else None
+        )
+
+        fig_pair, axes_pair = plt.subplots(1, 2, figsize=(13.0, 6.2), constrained_layout=True)
+        for ax_p, sp in zip(axes_pair, pair_specs):
+            draw_window_schematic(
+                ax_p,
+                sp,
+                panel_title=sp.short_title,
+                show_target=SHOW_TARGET_OVERLAY,
+                fixed_hw_grid=shared_hw,
+                compact_fonts=True,
+            )
+
+        sample_ratio = rlrx_spec.expected_omega / ARCHC_SPEC.expected_omega
+        fig_pair.suptitle(
+            f"Matched 3×3 Core & 25×25 Guard (1 cm GSD): Architecture C ($|\\Omega|=104$) vs. "
+            f"R-LRX / Local PCA ($M=456$, {sample_ratio:.1f}× larger background sample)",
+            fontsize=11.0,
+            fontweight="bold",
+            color="#1A202C",
+        )
+        saved.extend(
+            _save_multi_format(
+                fig_pair,
+                ARCHC_OUT_DIR,
+                "fig_win_ArchC_vs_RLRX_comparison",
+                include_pdf=True,
+            )
+        )
+        plt.close(fig_pair)
+
+    return saved
+
+
 # =============================================================================
 # MAIN RENDERING PIPELINE
 # =============================================================================
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Render pixel-exact 2D window schematics (Architecture B1, R-LRX, and Architecture C)."
+    )
+    parser.add_argument(
+        "--only",
+        choices=["all", "b1", "archC"],
+        default="all",
+        help="Select figure suite to render: 'archC' (Architecture C only), 'b1' (B1 & R-LRX only), or 'all'.",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     t0 = time.perf_counter()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    log_path = OUT_DIR / "window_schematics_summary.txt"
+
+    if args.only == "archC":
+        ARCHC_OUT_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = ARCHC_OUT_DIR / "archC_schematics_summary.txt"
+    else:
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = OUT_DIR / "window_schematics_summary.txt"
+
     tee = TeeLogger(log_path)
     sys.stdout = tee
     try:
         print("=" * 98)
         print("Pixel-Exact Implemented Window Schematics Renderer (Pure Matplotlib Vector)")
         print("=" * 98)
-        print(f"Output Directory      : {OUT_DIR}")
+        print(f"Render Mode           : --only {args.only}")
+        if args.only in ("all", "b1"):
+            print(f"B1 Output Directory   : {OUT_DIR}")
+            print(f"COMPARISON_W_IN       : {COMPARISON_W_IN} px")
+            print(f"MATCH_PHYSICAL_SCALE  : {MATCH_PHYSICAL_SCALE}")
+        if args.only in ("all", "archC"):
+            print(f"ArchC Output Directory: {ARCHC_OUT_DIR}")
+            print(f"RENDER_ARCHC_VS_RLRX  : {RENDER_ARCHC_VS_RLRX_PAIR} (physical scale={ARCHC_PAIR_MATCH_PHYSICAL_SCALE})")
         print(f"SHOW_TARGET_OVERLAY   : {SHOW_TARGET_OVERLAY} ({TARGET_W_PX}x{TARGET_H_PX} px)")
-        print(f"COMPARISON_W_IN       : {COMPARISON_W_IN} px")
-        print(f"MATCH_PHYSICAL_SCALE  : {MATCH_PHYSICAL_SCALE}")
 
         saved_files: list[Path] = []
         spec_map = {s.key: s for s in WINDOW_SPECS}
 
-        print("\n--- Verified Implemented Window Configurations ---")
-        print(f"{'Key':24s} | {'|W_in|':>8s} | {'W_guard':>7s} | {'W_out':>5s} | {'|Omega|':>7s} | {'|Om|/|W_in|':>11s}")
-        print("-" * 78)
-        for spec in WINDOW_SPECS:
-            dr_in, _, dr_om, _ = resolve_spec_offsets(spec)
-            print(
-                f"{spec.key:24s} | {dr_in.size:4d} ({spec.w_in:2d}) | {spec.w_guard:7d} | "
-                f"{spec.w_out:5d} | {dr_om.size:7d} | {dr_om.size / dr_in.size:11.4f}"
-            )
+        if args.only in ("all", "b1"):
+            print("\n--- Verified Implemented Window Configurations ---")
+            print(f"{'Key':24s} | {'|W_in|':>8s} | {'W_guard':>7s} | {'W_out':>5s} | {'|Omega|':>7s} | {'|Om|/|W_in|':>11s}")
+            print("-" * 78)
+            for spec in WINDOW_SPECS:
+                dr_in, _, dr_om, _ = resolve_spec_offsets(spec)
+                print(
+                    f"{spec.key:24s} | {dr_in.size:4d} ({spec.w_in:2d}) | {spec.w_guard:7d} | "
+                    f"{spec.w_out:5d} | {dr_om.size:7d} | {dr_om.size / dr_in.size:11.4f}"
+                )
 
-            # 1. Standalone 6.5 x 6.5 in figure
-            fig, ax = plt.subplots(figsize=(6.8, 6.5), constrained_layout=True)
-            draw_window_schematic(ax, spec, panel_title=spec.title, show_target=SHOW_TARGET_OVERLAY)
-            saved_files.extend(_save_multi_format(fig, OUT_DIR, spec.out_stem))
-            plt.close(fig)
+                # 1. Standalone 6.5 x 6.5 in figure
+                fig, ax = plt.subplots(figsize=(6.8, 6.5), constrained_layout=True)
+                draw_window_schematic(ax, spec, panel_title=spec.title, show_target=SHOW_TARGET_OVERLAY)
+                saved_files.extend(_save_multi_format(fig, OUT_DIR, spec.out_stem))
+                plt.close(fig)
 
-        # 2. Combined 1 x 3 Comparison Figure (16 x 5.8 in)
-        if COMPARISON_W_IN == 13:
-            comp_specs = [
-                spec_map["window_B1_w13_fullbar"],
-                spec_map["window_B1_w13_budget"],
-                spec_map["window_RLRX_PCA_lit"],
-            ]
-        elif COMPARISON_W_IN == 17:
-            # Build matching W_in=17 fullbar spec dynamically alongside W_in=17 budget and R_LRX_lit
-            w17_full = WindowSpec(
-                key="window_B1_w17_fullbar",
-                out_stem="fig_win_B1_w17_fullbar",
-                title="Full 1-px 4-Bar Annulus (B1-Direct, Regime C: $W_{\\mathrm{in}}=17$, $|\\Omega|=108$)",
-                short_title="B1-Direct Full 1-px 4-Bar ($W_{\\mathrm{in}}=17$, $|\\Omega|=108$)",
-                kind="4bar",
-                w_in=17,
-                w_guard=27,
-                w_out=29,
-                t_guard=5,
-                regime="C",
-                expected_omega=108,
-                omega_label="4-Bar Annulus ($\\Omega$)",
-                omega_sub="Regime C ($n_{\\mathrm{bar}}=27$)\n$|\\Omega|=108$ px ($0.37\\times |W_{\\mathrm{in}}|$)",
-            )
-            comp_specs = [w17_full, spec_map["window_B1_w17_budget"], spec_map["window_RLRX_PCA_lit"]]
-        else:
-            raise ValueError(f"COMPARISON_W_IN must be 13 or 17, got {COMPARISON_W_IN}")
+            # 2. Combined 1 x 3 Comparison Figure (16 x 5.8 in)
+            if COMPARISON_W_IN == 13:
+                comp_specs = [
+                    spec_map["window_B1_w13_fullbar"],
+                    spec_map["window_B1_w13_budget"],
+                    spec_map["window_RLRX_PCA_lit"],
+                ]
+            elif COMPARISON_W_IN == 17:
+                # Build matching W_in=17 fullbar spec dynamically alongside W_in=17 budget and R_LRX_lit
+                w17_full = WindowSpec(
+                    key="window_B1_w17_fullbar",
+                    out_stem="fig_win_B1_w17_fullbar",
+                    title="1-px 4-Bar Annulus ($W_{\\mathrm{in}}=17$, $|\\Omega|=108$)",
+                    short_title="1-px 4-Bar Annulus ($W_{\\mathrm{in}}=17$, $|\\Omega|=108$)",
+                    kind="4bar",
+                    w_in=17,
+                    w_guard=27,
+                    w_out=29,
+                    t_guard=5,
+                    regime="C",
+                    expected_omega=108,
+                    omega_label="4-Bar Annulus ($\\Omega$)",
+                    omega_sub="Regime C ($n_{\\mathrm{bar}}=27$)\n$|\\Omega|=108$ px ($0.37\\times |W_{\\mathrm{in}}|$)",
+                )
+                comp_specs = [w17_full, spec_map["window_B1_w17_budget"], spec_map["window_RLRX_PCA_lit"]]
+            else:
+                raise ValueError(f"COMPARISON_W_IN must be 13 or 17, got {COMPARISON_W_IN}")
 
-        shared_hw = max(s.w_out / 2.0 + GRID_PAD_PX for s in comp_specs) if MATCH_PHYSICAL_SCALE else None
-        fig_cmp, axes_cmp = plt.subplots(1, 3, figsize=(16.5, 5.8), constrained_layout=True)
-        panel_tags = ["(a)", "(b)", "(c)"]
-        for ax, tag, sp in zip(axes_cmp, panel_tags, comp_specs):
-            draw_window_schematic(
-                ax,
-                sp,
-                panel_title=f"{tag} {sp.short_title}",
-                show_target=SHOW_TARGET_OVERLAY,
-                fixed_hw_grid=shared_hw,
-                compact_fonts=True,
+            shared_hw = max(s.w_out / 2.0 + GRID_PAD_PX for s in comp_specs) if MATCH_PHYSICAL_SCALE else None
+            fig_cmp, axes_cmp = plt.subplots(1, 3, figsize=(16.5, 5.8), constrained_layout=True)
+            panel_tags = [" ", " ", " "]
+            for ax, tag, sp in zip(axes_cmp, panel_tags, comp_specs):
+                draw_window_schematic(
+                    ax,
+                    sp,
+                    panel_title=f"{tag} {sp.short_title}",
+                    show_target=SHOW_TARGET_OVERLAY,
+                    fixed_hw_grid=shared_hw,
+                    compact_fonts=True,
+                )
+            fig_cmp.suptitle(
+                f"Annular Windows at 1 cm GSD ($W_{{\\mathrm{{in}}}}={COMPARISON_W_IN}$, 1-px 4-Bar) vs. Local-PCA and RX Literature Implementations",
+                fontsize=11.8, fontweight="bold",
             )
-        fig_cmp.suptitle(
-            f"Implemented Annular Geometries at 1 cm GSD: Architecture B1-Direct ($W_{{\\mathrm{{in}}}}={COMPARISON_W_IN}$, 1-px 4-Bar) vs. Literature Statistical Baseline",
-            fontsize=11.8, fontweight="bold",
-        )
-        saved_files.extend(_save_multi_format(fig_cmp, OUT_DIR, "fig_win_comparison_B1_vs_RLRX"))
-        plt.close(fig_cmp)
+            saved_files.extend(_save_multi_format(fig_cmp, OUT_DIR, "fig_win_comparison_B1_vs_RLRX"))
+            plt.close(fig_cmp)
+
+        if args.only in ("all", "archC"):
+            saved_files.extend(render_archc_schematics(spec_map))
 
         print(f"\nExported {len(saved_files)} vector/PNG schematic files in {time.perf_counter() - t0:.2f}s:")
         for fp in saved_files:
-            print(f"  - {fp.name} ({fp.stat().st_size / 1024:.1f} KB)")
+            print(f"  - {fp.relative_to(SCRIPT_DIR)} ({fp.stat().st_size / 1024:.1f} KB)")
         print(f"Saved runtime summary : {log_path}")
     finally:
         sys.stdout = tee._terminal

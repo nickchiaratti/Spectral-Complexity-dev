@@ -1,0 +1,32 @@
+================================================================================================================
+Panoramic Raw-Value Heatmap Renderer — 13x13 Uniform Arithmetic Mean Filter (BoxAM_13)
+================================================================================================================
+W13 HDF5 (RO)       : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs_319b\archB1_w13_fullstrip_319b.h5
+Reference HDF5 (RO) : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs_319b\archB1_3em_fullstrip_results_319b.h5
+Candidate CSV (RO)  : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\test_lead_candidate_table.csv
+BoxAM Kernel        : 13x13 (min valid fraction >= 0.85)
+Colormap & Stretch  : inferno [P1.0, P99.7]
+Computed BoxAM_13 & W13_full_GausS1 in 0.40s
+
+--- RAW RANGE & TIER-2 THRESHOLD SUMMARY ([P1.0, P99.7]) ---
+Layer                |      Min |     P1.0 |   H0 Med |   H0 IQR |    P99.7 |      Max |   T2 Raw |   T2 Z
+---------------------------------------------------------------------------------------------------------
+W13_full_Raw         |   0.0441 |   0.4139 |   0.9251 |   0.3089 |   1.9259 |   5.9400 |   1.8946 |   3.14
+W13_full_GausS1      |   0.0534 |   0.4478 |   0.9243 |   0.2694 |   1.7625 |   5.1352 |   1.7097 |   2.92
+BoxAM_13             |   0.2241 |   0.6088 |   0.9397 |   0.1711 |   1.4686 |   4.2609 |   1.2480 |   1.80
+
+--- COMPARISON STATS: BoxAM_13 vs. W13_full_Raw & W13_full_GausS1 ---
+Detector           | D-Sun Wass | Brush P99.5/M |   T1-T9 Pk/C (Mean±SD) | T1-T9 LocErr cm (Mean±SD)
+--------------------------------------------------------------------------------------------------
+W13_full_Raw       |     0.1370 |        1.9128 |     1.492 ± 0.233      |       5.94 ± 2.25        
+W13_full_GausS1    |     0.1285 |        1.7609 |     1.291 ± 0.207      |       4.91 ± 1.75        
+BoxAM_13           |     0.1086 |        1.4596 |     1.066 ± 0.051      |       4.39 ± 4.19        
+
+BoxAM_13 Own Tier-2 (14/15 Confirmed): Tau Z = 1.80 (Raw = 1.2480) | P_FA,up = 0.02286 | Missed = L5 | Unconf = 4/4 | Unknown All = 1062 (Non-Glint = 767, Veg-Glint = 295)
+
+Generated 300 DPI BoxAM_13 panoramic heatmaps:
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1arithMean13_clean.png (6356.4 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1arithMean13_overlays.png (7328.7 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1arithMean13_ownT2_overlays.png (8595.5 KB)
+Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_arith_mean13_summary.txt
+Total runtime         : 48.74s

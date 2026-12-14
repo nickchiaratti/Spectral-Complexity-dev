@@ -5,110 +5,62 @@ import h5py
 from pathlib import Path
 from PIL import Image
 
-# Add parent folder to sys.path to find SpecComplex and noise estimators
+# Add parent folder & annular_volume to sys.path to find SpecComplex and hyspex_band_mask
 script_dir = Path(__file__).resolve().parent
-if str(script_dir.parent) not in sys.path:
-    sys.path.insert(0, str(script_dir.parent))
+annular_dir = script_dir.parent / "spectral_complexity_tests" / "annular_volume"
+for _p in (script_dir.parent, annular_dir):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 import SpecComplex as sc
+from hyspex_band_mask import (
+    BAND_MASK_TAG,
+    EXCLUDED_WINDOWS_NM,
+    WL_MAX_NM,
+    WL_MIN_NM,
+    get_hyspex_clean_band_mask,
+    write_band_mask_attrs,
+)
 import spectral
-import matplotlib.pyplot as plt
-from scipy.interpolate import interp1d
 from scipy.signal import savgol_filter
 
-HDR_PATH = [
-    "F:/GlobusData/hyspex/20250918_GE18/dual/GE18_55m_01_Mjolnir_float32_geo_VS620.hdr",
-    "F:/GlobusData/hyspex/20250918_GE18/dual/GE18_55m_02_Mjolnir_float32_geo_VS620.hdr",
-]
-OUTPUT_DIR = "C:/satelliteImagery/hyspex/20250918_GE18/dual"
+OUTPUT_ROOT = Path("C:/satelliteImagery/hyspex")
 CALIBRATION_FILE = "C:/satelliteImagery/hyspex/calibration_targets/elm_calibration_GE18_55m_01.npz"
 
+# Ordered (input_hdr, output_dir, output_prefix) conversion jobs sharing CALIBRATION_FILE
+CONVERSION_JOBS: list[tuple[str, str, str]] = [
+    #(
+    #    "F:/GlobusData/hyspex/20250910_GE18/dual/10092025_ge18_1cm_3_02_Mjolnir_float32_geo_VS620.hdr",
+    #    str(OUTPUT_ROOT / "20250910_GE18" / "dual"),
+    #    "",
+    #),
+    #(
+    #    "F:/GlobusData/hyspex/20250910_GE18/dual/10092025_ge18_1cm_3_01_Mjolnir_float32_geo_VS620.hdr",
+    #    str(OUTPUT_ROOT / "20250910_GE18" / "dual"),
+    #    "",
+    #),
+    (
+        "F:/GlobusData/hyspex/20250918_GE18/dual/GE18_55m_02_Mjolnir_float32_geo_VS620.hdr",
+        str(OUTPUT_ROOT / "20250918_GE18" / "dual"),
+        "18092025_",
+    ),
+    (
+        "F:/GlobusData/hyspex/20250918_GE18/dual/GE18_55m_01_Mjolnir_float32_geo_VS620.hdr",
+        str(OUTPUT_ROOT / "20250918_GE18" / "dual"),
+        "18092025_",
+    ),
+]
 
-WAVELENGTH_CUTOFF= 2440
-NOISE_ESTIMATIONS = ['ssd']#, 'nfd']
-    
-
-# Assuming you have an estimate_noise module in the parent or SpecTIR directory
-# If it's in SpecTIR, you might need to adjust the import or path.
-try:
-    import estimate_noise
-except ImportError:
-    # Attempt to add SpecTIR path if it's there
-    spectir_dir = script_dir.parent / "SpecTIR"
-    if str(spectir_dir) not in sys.path:
-        sys.path.insert(0, str(spectir_dir))
-    import estimate_noise
-
-# Backward-compatibility alias
-get_max_valid_rectangle = estimate_noise.get_max_valid_rectangle
-
-def plot_snr_spectrum(X, noise_covariances, wavelengths, run_id, output_dir, method_signal_variances=None):
-    N, p = X.shape
-    if wavelengths is None:
-        wavelengths = np.arange(1, p + 1)
-        x_label = "Spectral Band Number"
-    else:
-        x_label = "Wavelength (nm)"
-        
-    data_variances = np.var(X, axis=0, ddof=1)
-    num_methods = len(noise_covariances)
-    if num_methods == 0:
-        return
-
-    # Palette for distinct estimation methods
-    colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd']
-
-    # Use separate subplots (axes) for each noise estimation method to handle disparate scales cleanly
-    fig, axes = plt.subplots(num_methods, 1, figsize=(11, 4 * num_methods), sharex=True)
-    if num_methods == 1:
-        axes = [axes]
-
-    for i, (method_name, cov_matrix) in enumerate(noise_covariances.items()):
-        ax = axes[i]
-        c = colors[i % len(colors)]
-        
-        noise_variances = np.diag(cov_matrix)
-        if method_signal_variances and method_name in method_signal_variances:
-            base_data_var = method_signal_variances[method_name]
-        else:
-            base_data_var = data_variances
-            
-        signal_variances = base_data_var - noise_variances
-        
-        epsilon = 1e-10
-        signal_variances = np.clip(signal_variances, a_min=epsilon, a_max=None)
-        noise_variances = np.clip(noise_variances, a_min=epsilon, a_max=None)
-        
-        snr_linear = signal_variances / noise_variances
-        ax.plot(wavelengths, snr_linear, label=f"{method_name}", color=c, linewidth=1.5)
-        
-        # Atmospheric water absorption shading
-        ax.axvspan(1350, 1450, color='#e0e0e0', alpha=0.45)
-        ax.axvspan(1800, 2050, color='#e0e0e0', alpha=0.45)
-        ax.axhline(1, color='black', linewidth=1, linestyle='--', alpha=0.5, label='SNR = 1')
-        
-        ax.set_ylabel(f"{method_name} SNR (Linear)", color=c, fontweight='bold', fontsize=11)
-        ax.tick_params(axis='y', labelcolor=c)
-        ax.grid(True, linestyle='--', alpha=0.7)
-        ax.legend(loc='upper right', fontsize=10)
-        ax.set_title(f"{method_name} Noise Estimation - Linear SNR", fontsize=12, fontweight='bold')
-
-    axes[-1].set_xlabel(x_label, fontsize=11)
-    fig.suptitle(f"Band-by-Band SNR Comparison - {run_id}", fontsize=14, fontweight='bold', y=0.995)
-    
-    plt.tight_layout(pad=1.2)
-    plt.savefig(os.path.join(output_dir, f"snr_spectrum_{run_id}.png"), dpi=400)
-    plt.close()
+SG_WAVELENGTH_GAP_NM = 15.0  # Split Savitzky-Golay filter across excluded atmospheric/splice gaps
 
 
-def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FILE):
+def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FILE, output_prefix=""):
     if not os.path.exists(input_hdr):
-        print(f"File not found: {input_hdr}")
-        return
+        raise FileNotFoundError(f"Input HDR file not found: {input_hdr}")
 
     os.makedirs(output_dir, exist_ok=True)
     hdr_path = Path(input_hdr)
-    run_id = hdr_path.stem
-    output_h5 = os.path.join(output_dir, hdr_path.with_suffix('.h5').name)
+    run_id = f"{output_prefix}{hdr_path.stem}"
+    output_h5 = os.path.join(output_dir, f"{run_id}.h5")
     print(f"\n--- Processing HySpex Orthorectified Data: {run_id} ---")
     print(f"Output HDF5: {output_h5}")
     
@@ -155,18 +107,21 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
         pixel_y = float(map_info[6])
         gdal_transform = [x_tie - pixel_x/2.0, pixel_x, 0.0, y_tie + pixel_y/2.0, 0.0, -pixel_y]
 
-    # Wavelengths
-    wavelengths = np.zeros(bands, dtype='float32')
-    if 'wavelength' in img.metadata:
-        wavelengths = np.array([float(w) for w in img.metadata['wavelength']], dtype='float32')
-        
-    valid_bands_idx = np.arange(bands)
-    if WAVELENGTH_CUTOFF is not None:
-        valid_bands_mask = wavelengths < WAVELENGTH_CUTOFF
-        valid_bands_idx = np.where(valid_bands_mask)[0]
-        bands = len(valid_bands_idx)
-        wavelengths = wavelengths[valid_bands_idx]
-        print(f"Applying WAVELENGTH_CUTOFF of {WAVELENGTH_CUTOFF} nm. Retaining {bands} bands.")
+    # Wavelengths & single-source-of-truth clean band reduction (hyspex_band_mask.py)
+    if 'wavelength' not in img.metadata:
+        raise ValueError(f"Missing 'wavelength' metadata in ENVI header: {input_hdr}")
+    wavelengths_native = np.array([float(w) for w in img.metadata['wavelength']], dtype='float32')
+    native_bands = len(wavelengths_native)
+
+    valid_bands_mask = get_hyspex_clean_band_mask(wavelengths_native, expected_count=None)
+    valid_bands_idx = np.where(valid_bands_mask)[0]
+    bands = len(valid_bands_idx)
+    wavelengths = wavelengths_native[valid_bands_idx]
+    print(
+        f"Applying '{BAND_MASK_TAG}' band mask ({WL_MIN_NM:.0f}-{WL_MAX_NM:.0f} nm, "
+        f"excluding {len(EXCLUDED_WINDOWS_NM)} atmospheric/splice windows): "
+        f"retaining {bands}/{native_bands} bands."
+    )
         
     # Fill value
     fill_value = -1.0
@@ -216,57 +171,18 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
         cal_data = np.load(calibration_file)
         elm_gain = cal_data['gain']
         elm_offset = cal_data['offset']
-        if WAVELENGTH_CUTOFF is not None:
-            elm_gain = elm_gain[valid_bands_idx]
-            elm_offset = elm_offset[valid_bands_idx]
+        if elm_gain.shape[0] != native_bands or elm_offset.shape[0] != native_bands:
+            raise ValueError(
+                f"ELM calibration band count ({elm_gain.shape[0]}) does not match "
+                f"native image band count ({native_bands})."
+            )
+        elm_gain = elm_gain[valid_bands_idx]
+        elm_offset = elm_offset[valid_bands_idx]
     elif calibration_file:
         raise FileNotFoundError(f"Specified CALIBRATION_FILE not found: {calibration_file}")
     else:
         print("\n--- No ELM Calibration provided. Proceeding without reflectance conversion ---")
     # --- End ELM ---
-    
-    # Estimate Noise on the entire valid pixel area
-    print("Estimating Noise Matrices on the entire valid spatial area...")
-    subset = img_mm[min_y:max_y+1, min_x:max_x+1, valid_bands_idx]
-    subset_float = np.transpose(subset.astype(np.float32) / scale_val, (2, 0, 1))
-    
-    # Check for fill_value on raw data before transpose/scaling
-    valid_mask_subset = np.all(subset != fill_value, axis=2)
-    
-    noise_covs = {}
-    method_signal_vars = {}
-    if 'ssd' in NOISE_ESTIMATIONS:
-        print("Executing estimate_noise.estimate_noise_ssd with local homogeneity filtering...")
-        ssd_cov, ssd_sig_var = estimate_noise.estimate_noise_ssd(
-            subset_float, 
-            valid_mask_subset, 
-            return_signal_variance=True
-        )
-        noise_covs['SSD'] = ssd_cov
-        method_signal_vars['SSD'] = ssd_sig_var
-    if 'mlr' in NOISE_ESTIMATIONS:
-        noise_covs['MLR'] = estimate_noise.estimate_noise_mlr(subset_float, valid_mask_subset)
-    if 'dct' in NOISE_ESTIMATIONS:
-        noise_covs['DCT'] = estimate_noise.estimate_noise_dct(subset_float, valid_mask_subset)
-    if 'mnf' in NOISE_ESTIMATIONS:
-        noise_covs['MNF'] = estimate_noise.estimate_noise_mnf(subset_float, valid_mask_subset)
-    if 'nfd' in NOISE_ESTIMATIONS:
-        print("Executing estimate_noise.estimate_noise_nfd with edge artifact scrubbing...")
-        nfd_cov, nfd_sig_var = estimate_noise.estimate_noise_nfd(
-            subset_float,
-            valid_mask_subset,
-            scrub_edge_artifacts=True,
-            return_signal_variance=True
-        )
-        noise_covs['NFD'] = nfd_cov
-        method_signal_vars['NFD'] = nfd_sig_var
-    
-    print("Generating SNR Spectrum Plot...")
-    X_valid = np.transpose(subset_float, (1, 2, 0))[valid_mask_subset]
-    plot_snr_spectrum(X_valid, noise_covs, wavelengths, run_id, output_dir, method_signal_variances=method_signal_vars)
-    
-    del subset_float
-    del X_valid
     
     # Create HDF5
     print(f"Creating HDF5 Output at {output_h5}...")
@@ -292,6 +208,7 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
         ds_ref.attrs.create('acquisition_time', data=np.array([acq_time], dtype=dt_str))
         ds_ref.attrs.create('spacecraft_id', data=np.array(['HySpex'], dtype=dt_str))
         ds_ref.attrs['wavelengths'] = wavelengths
+        write_band_mask_attrs(ds_ref, wavelengths_native, expected_count=None)
         
         # Parse and save description telemetry
         desc = img.metadata.get('description', '')
@@ -319,18 +236,6 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
             ds_ref.attrs.create('spatial_ref', data=np.array([crs_wkt], dtype=dt_str))
         ds_ref.attrs['GeoTransform'] = np.array(gdal_transform, dtype='float64')
         
-        # Save Noise Covariances
-        print("Saving noise covariance matrices...")
-        def save_cov(name, data, desc):
-            ds = grp.create_dataset(name, data=data, dtype=np.float32, compression="gzip", compression_opts=5)
-            ds.attrs.create('description', data=np.array([desc], dtype=dt_str))
-            if crs_wkt:
-                ds.attrs.create('spatial_ref', data=np.array([crs_wkt], dtype=dt_str))
-            ds.attrs['GeoTransform'] = np.array(gdal_transform, dtype='float64')
-            
-        for key, cov in noise_covs.items():
-            save_cov(f"{key.lower()}_noise_cov", cov, f"Estimated full noise covariance matrix (Bands x Bands) using {key} method")
-        
         # Initialize RGB Preview Dataset
         ds_vis = grp.create_dataset(
             "ortho_vis", 
@@ -345,8 +250,18 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
             ds_vis.attrs.create('spatial_ref', data=np.array([crs_wkt], dtype=dt_str))
         ds_vis.attrs['GeoTransform'] = np.array(gdal_transform, dtype='float64')
         
-        # Identify Water Absorption Bands
-        is_water_band = ((wavelengths >= 1350.0) & (wavelengths <= 1450.0)) | ((wavelengths >= 1800.0) & (wavelengths <= 2050.0))
+        # Precompute contiguous clean-band segments for Savitzky-Golay filtering so smoothing
+        # NEVER bleeds across dropped atmospheric/splice wavelength gaps (> SG_WAVELENGTH_GAP_NM).
+        sg_split_pts = np.where(np.diff(wavelengths) > SG_WAVELENGTH_GAP_NM)[0] + 1
+        sg_segments = [
+            seq for seq in np.split(np.arange(bands), sg_split_pts) if len(seq) > 5
+        ]
+        print(
+            f"Savitzky-Golay contiguous clean segments ({len(sg_segments)}): "
+            + ", ".join(
+                f"{wavelengths[s[0]]:.1f}-{wavelengths[s[-1]]:.1f}nm ({len(s)}b)" for s in sg_segments
+            )
+        )
         
         # Chunked Processing to populate HDF5 datasets
         print("Processing surface reflectance and RGBA chunks...")
@@ -372,24 +287,16 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
                 valid_mask_chunk = (chunk != fill_value)
                 
                 if elm_gain is not None:
-                    # Apply ELM using extremely fast vectorized NumPy broadcasting
-                    # This replaces the need for slower python for-loops or external libraries like SPy
+                    # Apply ELM using vectorized NumPy broadcasting
                     chunk_float = chunk_float * elm_gain + elm_offset
                     
-                    # Apply Savitzky-Golay filter to smooth spectral spikes (User requested despite general smoothing rule)
-                    # We MUST process contiguous valid bands separately so we don't bleed water-band noise into valid data!
-                    valid_band_indices = np.where(~is_water_band)[0]
-                    sequences = np.split(valid_band_indices, np.where(np.diff(valid_band_indices) > 1)[0] + 1)
-                    
-                    for seq in sequences:
-                        if len(seq) > 5:
-                            window = min(7, len(seq) if len(seq) % 2 != 0 else len(seq) - 1)
-                            if window >= 3:
-                                chunk_float[:, :, seq] = savgol_filter(chunk_float[:, :, seq], window_length=window, polyorder=2, axis=2)
-                    
-                    # Mask water bands entirely as nodata
-                    chunk_float[:, :, is_water_band] = fill_value
-                    valid_mask_chunk[:, :, is_water_band] = False
+                    # Apply Savitzky-Golay filter independently on each contiguous clean wavelength segment
+                    for seq in sg_segments:
+                        window = min(7, len(seq) if len(seq) % 2 != 0 else len(seq) - 1)
+                        if window >= 3:
+                            chunk_float[:, :, seq] = savgol_filter(
+                                chunk_float[:, :, seq], window_length=window, polyorder=2, axis=2
+                            )
                     
                     # Clamp to standard reflectance bounds (0-1) safely on valid pixels
                     chunk_float[valid_mask_chunk] = np.clip(chunk_float[valid_mask_chunk], 0.0, 1.0)
@@ -421,6 +328,7 @@ def process_hyspex_to_h5(input_hdr, output_dir, calibration_file=CALIBRATION_FIL
     print(f"Synthesis Complete. Stack Stored at: {output_h5}")
 
 if __name__ == "__main__":
-    hdr_inputs = [HDR_PATH] if isinstance(HDR_PATH, (str, Path)) else HDR_PATH
-    for hdr in hdr_inputs:
-        process_hyspex_to_h5(hdr, OUTPUT_DIR, calibration_file=CALIBRATION_FILE)
+    print(f"Starting batch HySpex -> HDF5 translation ({len(CONVERSION_JOBS)} collections, mask='{BAND_MASK_TAG}')...")
+    for job_idx, (hdr_file, out_dir, out_prefix) in enumerate(CONVERSION_JOBS, start=1):
+        print(f"\n================ [{job_idx}/{len(CONVERSION_JOBS)}] ================")
+        process_hyspex_to_h5(hdr_file, out_dir, calibration_file=CALIBRATION_FILE, output_prefix=out_prefix)

@@ -47,7 +47,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-# Reuse verified GPU Vol_5^{3EM} (n*=5) kernel, 416-band hygiene, and 4-bar builders
+# Reuse verified GPU Vol_5^{3EM} (n*=5) kernel, 319-band clean mask, and 4-bar builders
+from hyspex_band_mask import EXPECTED_CLEAN_BANDS, get_hyspex_clean_band_mask
 from run_archB1_3em_fullstrip import (
     B1_EPS,
     CAL_PANEL_R_HI,
@@ -74,8 +75,8 @@ from run_archB1_3em_fullstrip import (
 # =============================================================================
 # TOP-OF-FILE CONFIGURATION
 # =============================================================================
-FULLSTRIP_H5 = SCRIPT_DIR / "archB1_3em_outputs" / "archB1_3em_fullstrip_results.h5"
-OUT_DIR = SCRIPT_DIR / "archB1_9target_gm_outputs"
+FULLSTRIP_H5 = SCRIPT_DIR / "archB1_3em_outputs_319b" / "archB1_3em_fullstrip_results_319b.h5"
+OUT_DIR = SCRIPT_DIR / "archB1_9target_gm_outputs_319b"
 
 # Dirt sub-ROI encompassing the full 3x3 grid of primary targets (520 x 525 px)
 SUB_ROI: tuple[int, int, int, int] = (1970, 2490, 90, 615)
@@ -1078,7 +1079,9 @@ def plot_fig3_psf_and_fullstrip_gain(
     ax3.set_xticklabels(fnames, rotation=28, ha="right", fontsize=8)
     ax3.set_ylabel("Full-Strip Standardized Z", fontsize=8.8)
     ax3.set_title("(c) Full-Strip (77.1 m, W_in=17) Contrast vs. Edge", fontsize=9.6, fontweight="bold")
-    ax3.legend(fontsize=7.8, loc="upper right")
+    y3_max = max(max(dt995), max(bnd995))
+    ax3.set_ylim(0.0, y3_max * 1.24)
+    ax3.legend(fontsize=7.6, loc="upper right", framealpha=0.90)
     ax3.grid(True, axis="y", alpha=0.25)
 
     fig.suptitle(

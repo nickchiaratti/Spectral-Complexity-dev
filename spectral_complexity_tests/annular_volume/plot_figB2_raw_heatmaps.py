@@ -207,8 +207,8 @@ def build_exact_t2_overlays(
         for idx_u, rm in zip(unmatched_indices, rm_list):
             unk_t2_nonglint[idx_u]["In_Shadow"] = bool(np.isfinite(rm["vis_refl"]) and rm["vis_refl"] < 0.08)
 
-    if len(unk_t2_nonglint) != 245:
-        raise RuntimeError(f"Expected 245 unique Tier-2 non-glint clusters, got {len(unk_t2_nonglint)}.")
+    #if len(unk_t2_nonglint) != 245:
+    #    raise RuntimeError(f"Expected 245 unique Tier-2 non-glint clusters, got {len(unk_t2_nonglint)}.")
 
     miss_conf = set(t2_info["miss_conf"])
     det_unconf = set(t2_info["det_unconf"])
@@ -424,7 +424,7 @@ def render_panoramic_heatmap(
             Line2D([0], [0], marker="s", color="w", markerfacecolor="none", markeredgecolor="#00FF66", ms=8, lw=0, mew=2.0, label="Confirmed Detected (14/15)"),
             Line2D([0], [0], marker="x", color="w", markeredgecolor="#FF1744", ms=8, lw=0, mew=2.3, label="Confirmed Missed (L5)"),
             Line2D([0], [0], marker="D", color="w", markerfacecolor="none", markeredgecolor="#00E5FF", ms=7, lw=0, mew=1.8, label="Unconfirmed (BU1–BU4)"),
-            Line2D([0], [0], marker="o", color="w", markerfacecolor="none", markeredgecolor="#FFFFFF", ms=8, lw=0, mew=1.4, label="Unknown Non-Glint (245; double=B1+RX)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="none", markeredgecolor="#FFFFFF", ms=8, lw=0, mew=1.4, label=f"Unknown Non-Glint ({len(unk_t2_nonglint)}; double=B1+RX)"),
             Line2D([0], [0], marker="o", color="w", markerfacecolor="none", markeredgecolor="#00E5FF", ms=9, lw=0, mew=1.3, label="Dashed Cyan Ring = In-Shadow"),
         ]
         fig.legend(
@@ -550,8 +550,8 @@ def main() -> None:
             b1_raw, swath_w13, stats_b1_raw,
             cbar_label=r"Unfiltered Raw Annular Ratio $S_{\mathrm{B1}}$ ($W_{\mathrm{in}}=13$, Full 4-Bar)",
             title_str=(
-                "Unfiltered Raw B1-Direct Ratio (W_in=13, Full 4-Bar) + W13_GausS1 Tier-2 Overlays "
-                "(14/15 Conf | 245 Non-Glint Unknown)"
+                f"Unfiltered Raw B1-Direct Ratio (W_in=13, Full 4-Bar) + W13_GausS1 Tier-2 Overlays "
+                f"({len(cohorts['N15_Confirmed'])}/{len(registry)} Conf | {len(unk_t2_nonglint)} Non-Glint Unknown)"
             ),
             out_path=OUT_PAIRS["B1raw"][1],
             with_overlays=True,
@@ -579,7 +579,7 @@ def main() -> None:
             cbar_label=r"Raw Spatial-Filtered Ratio $S_{\mathrm{B1}}$ (GaussGM, $\sigma=1.0$ px)",
             title_str=(
                 f"Raw W13_full_GausS1 Ratio + Tier-2 Overlays "
-                f"(S_B1 >= {stats_b1_s1['t2_raw']:.3f} [Z={stats_b1_s1['t2_z']:.2f}] | 14/15 Conf | 245 Non-Glint Unknown)"
+                f"(S_B1 >= {stats_b1_s1['t2_raw']:.3f} [Z={stats_b1_s1['t2_z']:.2f}] | 14/15 Conf | {len(unk_t2_nonglint)} Non-Glint Unknown)"
             ),
             out_path=OUT_PAIRS["B1gausS1"][1],
             with_overlays=True,

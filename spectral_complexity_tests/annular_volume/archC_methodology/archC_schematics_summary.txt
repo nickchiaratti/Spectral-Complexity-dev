@@ -1,0 +1,20 @@
+==================================================================================================
+Pixel-Exact Implemented Window Schematics Renderer (Pure Matplotlib Vector)
+==================================================================================================
+Render Mode           : --only archC
+ArchC Output Directory: F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology
+RENDER_ARCHC_VS_RLRX  : True (physical scale=True)
+SHOW_TARGET_OVERLAY   : True (12x7 px)
+
+--- Verified Architecture C Window Configuration ---
+Key                          |   |W_in| | W_guard | W_out | |Omega| | |Om U W_in|
+----------------------------------------------------------------------------------
+window_ArchC_3x3_g25_sq1px   |    9 ( 3) |      25 |    27 |     104 |         113
+  Guard band : t_guard = 11 px/side (616 excluded px) | Corners included: (+/-13, +/-13)
+
+Exported 4 vector/PNG schematic files in 1.77s:
+  - archC_methodology\fig_win_ArchC_3x3_g25_sq1px.png (310.6 KB)
+  - archC_methodology\fig_win_ArchC_3x3_g25_sq1px.pdf (50.8 KB)
+  - archC_methodology\fig_win_ArchC_vs_RLRX_comparison.png (476.0 KB)
+  - archC_methodology\fig_win_ArchC_vs_RLRX_comparison.pdf (100.0 KB)
+Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\archC_schematics_summary.txt

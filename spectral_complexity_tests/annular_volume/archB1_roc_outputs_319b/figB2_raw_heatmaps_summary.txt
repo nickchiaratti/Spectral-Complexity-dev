@@ -1,0 +1,26 @@
+============================================================================================================
+Panoramic Raw-Value Heatmap Renderer (Matching figB2 Layout — Clean & Overlaid Pairs)
+============================================================================================================
+W13 HDF5 (RO)       : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs_319b\archB1_w13_fullstrip_319b.h5
+Reference HDF5 (RO) : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_3em_outputs_319b\archB1_3em_fullstrip_results_319b.h5
+Candidate CSV (RO)  : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\test_lead_candidate_table.csv
+Colormap & Stretch  : inferno [P1.0, P99.7]
+Verified exact Tier-2 overlays : 14/15 Confirmed | 2/4 Unconfirmed | 246 unique Tier-2 Non-Glint Unknowns
+
+--- RAW HEATMAP RANGE & TIER-2 THRESHOLD SUMMARY ---
+Layer                  |      Min |       P1 |   H0 Med |    P99.5 |      Max |   T2 Raw |   T2 Z
+------------------------------------------------------------------------------------------------
+B1_w13_fullbar (Raw)   |   0.0441 |   0.4139 |   0.9251 |   1.9259 |   5.9400 |   1.8946 |   3.14
+W13_full_GausS1 (Raw)  |   0.0534 |   0.4478 |   0.9243 |   1.7625 |   5.1352 |   1.7097 |   2.92
+  Check: W13_full_GausS1 Med + 2.79*IQR = 1.6758 (vs. 14/15 T2 Raw = 1.7097)
+log10(V_raw_3em_w13)   |  -4.2062 |  -2.0163 |  -1.0918 |  -0.5586 |  -0.1175 |      N/A |    N/A
+
+Generated 300 DPI panoramic raw heatmaps:
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1raw_clean.png (9643.0 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1raw_overlays.png (10413.8 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1gausS1_clean.png (7571.3 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_B1gausS1_overlays.png (8487.8 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_Vraw_clean.png (5199.0 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_heatmap_Vraw_overlays.png (6201.1 KB)
+Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\figB2_raw_heatmaps_summary.txt
+Total runtime         : 17.60s

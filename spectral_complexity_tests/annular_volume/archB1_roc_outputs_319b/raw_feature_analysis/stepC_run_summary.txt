@@ -1,0 +1,122 @@
+======================================================================================================================
+Subtask C: Raw Unfiltered ROC, Physical Feature Characterization & Unreliable GPS Reference Audit
+======================================================================================================================
+Loaded HDF5 layers (7706 x 665) in 0.29s
+H0 Pixel Counts | Full Unfiltered: 3,285,600 | Non-Veg-Glint: 3,216,019 (excl 69,581 glint px) | Dirt-Only (regime=1): 344,256
+Standardized B1_w13_raw   | H0_nonsat median = 0.925058, IQR = 0.308898
+Standardized R_LRX_lit    | H0_nonsat median = 7.15228, IQR = 5.16357
+Standardized PCA_res_lit  | H0_nonsat median = 0.00604265, IQR = 0.00377412
+
+--- PART 1: RAW UNFILTERED ROC pAUC SUMMARY (0.63s) ---
+Regime                   | Detector        | Cohort             | pAUC<=0.1% | pAUC<=1.0% | pAUC<=5.0%
+------------------------------------------------------------------------------------------------------
+Full_Unfiltered          | B1_w13_raw      | N15_Confirmed      |     0.6078 |     0.9239 |     0.9848
+Full_Unfiltered          | B1_w13_raw      | N19_All_Identified |     0.6082 |     0.9253 |     0.9851
+Full_Unfiltered          | R_LRX_lit       | N15_Confirmed      |     0.9324 |     0.9763 |     0.9953
+Full_Unfiltered          | R_LRX_lit       | N19_All_Identified |     0.9374 |     0.9803 |     0.9961
+Full_Unfiltered          | PCA_res_lit     | N15_Confirmed      |     0.9312 |     0.9331 |     0.9695
+Full_Unfiltered          | PCA_res_lit     | N19_All_Identified |     0.9255 |     0.9452 |     0.9755
+Non_Veg_Glint            | B1_w13_raw      | N15_Confirmed      |     0.6131 |     0.9260 |     0.9852
+Non_Veg_Glint            | B1_w13_raw      | N19_All_Identified |     0.6135 |     0.9275 |     0.9855
+Non_Veg_Glint            | R_LRX_lit       | N15_Confirmed      |     0.9324 |     0.9866 |     0.9973
+Non_Veg_Glint            | R_LRX_lit       | N19_All_Identified |     0.9391 |     0.9886 |     0.9977
+Non_Veg_Glint            | PCA_res_lit     | N15_Confirmed      |     0.9311 |     0.9331 |     0.9757
+Non_Veg_Glint            | PCA_res_lit     | N19_All_Identified |     0.9310 |     0.9457 |     0.9805
+Dirt_Only                | B1_w13_raw      | N14_Dirt           |     0.4505 |     0.8181 |     0.9636
+Dirt_Only                | R_LRX_lit       | N14_Dirt           |     0.9269 |     0.9913 |     0.9983
+Dirt_Only                | PCA_res_lit     | N14_Dirt           |     0.9271 |     0.9369 |     0.9874
+Matched_13x13_Full       | B1_w13_raw      | N15_Confirmed      |     0.6078 |     0.9239 |     0.9848
+Matched_13x13_Full       | B1_w13_raw      | N19_All_Identified |     0.6082 |     0.9253 |     0.9851
+Matched_13x13_Full       | R_LRX_max13     | N15_Confirmed      |     0.8875 |     0.9287 |     0.9324
+Matched_13x13_Full       | R_LRX_max13     | N19_All_Identified |     0.8059 |     0.9138 |     0.9407
+Matched_13x13_Full       | PCA_res_max13   | N15_Confirmed      |     0.8326 |     0.9233 |     0.9313
+Matched_13x13_Full       | PCA_res_max13   | N19_All_Identified |     0.7626 |     0.8764 |     0.9313
+Matched_13x13_NonGlint   | B1_w13_raw      | N15_Confirmed      |     0.6131 |     0.9260 |     0.9852
+Matched_13x13_NonGlint   | B1_w13_raw      | N19_All_Identified |     0.6135 |     0.9275 |     0.9855
+Matched_13x13_NonGlint   | R_LRX_max13     | N15_Confirmed      |     0.8870 |     0.9287 |     0.9324
+Matched_13x13_NonGlint   | R_LRX_max13     | N19_All_Identified |     0.8055 |     0.9158 |     0.9411
+Matched_13x13_NonGlint   | PCA_res_max13   | N15_Confirmed      |     0.8334 |     0.9233 |     0.9313
+Matched_13x13_NonGlint   | PCA_res_max13   | N19_All_Identified |     0.7632 |     0.8772 |     0.9324
+
+--- PART 2: 19-OBJECT PHYSICAL FEATURE CHARACTERIZATION (4.80s) ---
+ID   | Group             |   Z_B1 |    Z_RX |   Z_PCA |  ΔAlb |  SAM° | SWIR% | Sat | Shd |     V3EM | Area
+----------------------------------------------------------------------------------------------------------
+T1   | primary_dirt      |   3.27 |   833.2 |    42.7 | 0.111 |  23.8 |  93.3 |   0 |   0 | 6.06e-02 |   72
+T2   | primary_dirt      |  14.69 | 13671.8 |   162.2 | 0.343 |  17.4 |  34.9 |   1 |   0 | 1.77e-02 |   62
+T3   | primary_dirt      |  16.24 |  8910.9 |   167.6 | 0.147 |  17.1 |  22.8 |   1 |   0 | 2.05e-02 |   65
+T4   | primary_dirt      |   4.58 |  1020.0 |    30.3 | 0.093 |  19.4 |  91.7 |   0 |   0 | 2.66e-02 |   64
+T5   | primary_dirt      |   4.01 |  1740.0 |    53.6 | 0.078 |  22.6 |  91.7 |   0 |   0 | 3.33e-02 |   69
+T6   | primary_dirt      |   7.79 |  1185.1 |    32.5 | 0.065 |  20.3 |  92.8 |   0 |   0 | 2.56e-02 |   70
+T7   | primary_dirt      |   3.73 |   531.8 |    23.8 | 0.167 |  23.9 |  85.0 |   0 |   0 | 5.87e-02 |   81
+T8   | primary_dirt      |   3.14 |   634.1 |    26.4 | 0.090 |  20.6 |  91.1 |   0 |   0 | 3.55e-02 |   51
+T9   | primary_dirt      |   4.88 |  1414.1 |    46.7 | 0.134 |  24.6 |  88.2 |   0 |   0 | 1.51e-02 |   85
+L1   | larger_dirt       |   6.73 | 11011.8 |   204.6 | 0.065 |  25.9 |  38.5 |   1 |   0 | 2.75e-02 |  334
+L2   | larger_dirt       |   5.09 |  5868.9 |    99.6 | 0.302 |  17.0 |  60.2 |   0 |   0 | 3.45e-02 |  206
+L3   | larger_dirt       |   5.12 |  2026.9 |    44.2 | 0.111 |  41.7 |  92.2 |   1 |   0 | 4.18e-02 |  333
+L4   | larger_dirt       |   7.07 |  1408.7 |    44.2 | 0.149 |  23.1 |  84.2 |   0 |   0 | 9.88e-02 |  243
+L5   | larger_dirt       |   3.11 |    18.4 |     3.3 | 0.133 |   7.6 |  68.4 |   0 |   1 | 4.99e-02 |  114
+BC1  | confirmed_brush   |   7.65 |   749.2 |    26.9 | 0.088 |  36.2 |  86.7 |   1 |   0 | 6.88e-01 |   68
+BU1  | unconfirmed_brush |   3.31 |   156.9 |    18.4 | 0.081 |  11.1 |  87.9 |   0 |   0 | 6.59e-02 |   95
+BU2  | unconfirmed_brush |   9.63 |  4067.0 |    63.7 | 0.109 |  26.7 |  93.4 |   1 |   0 | 5.49e-02 |   49
+BU3  | unconfirmed_brush |   7.88 |  1414.0 |    47.1 | 0.055 |  24.7 |  93.4 |   1 |   1 | 1.56e-01 |  146
+BU4  | unconfirmed_brush |   4.31 |   153.8 |    12.1 | 0.118 |  19.7 |  86.4 |   1 |   0 | 1.61e-01 |   12
+
+--- SPEARMAN RANK CORRELATIONS (rho / p-value) & NORMALIZED SENSITIVITY ---
+Detector     | Albedo_Cont |     SAM_deg | SWIR_Share_ |    Sat_Flag | Shadow_Flag | Bg_Clutter_ | Footprint_A
+--------------------------------------------------------------------------------------------------------------
+B1_w13_raw   |      +0.018 |      +0.267 |      -0.086 |      +0.662 |      -0.094 |      -0.214 |      -0.070
+  (p-val)    | p=    0.943 | p=    0.270 | p=    0.726 | p=    0.002 | p=    0.702 | p=    0.379 | p=    0.775
+  (rel %)    |        1.2% |       18.9% |        6.1% |       46.9% |        6.7% |       15.2% |        5.0%
+R_LRX_lit    |      +0.114 |      +0.216 |      -0.184 |      +0.428 |      -0.250 |      -0.575 |      +0.154
+  (p-val)    | p=    0.642 | p=    0.375 | p=    0.450 | p=    0.067 | p=    0.301 | p=    0.010 | p=    0.528
+  (rel %)    |        5.9% |       11.2% |        9.6% |       22.3% |       13.0% |       29.9% |        8.0%
+PCA_res_lit  |      +0.054 |      +0.221 |      -0.170 |      +0.409 |      -0.188 |      -0.514 |      +0.167
+  (p-val)    | p=    0.825 | p=    0.363 | p=    0.486 | p=    0.082 | p=    0.441 | p=    0.024 | p=    0.495
+  (rel %)    |        3.2% |       12.8% |        9.9% |       23.7% |       10.9% |       29.8% |        9.7%
+
+--- PART 3: UNRELIABLE GPS REFERENCE PROJECTION & AUDIT ---
+HySpex GeoTransform : [296240.807, 0.01, 0.0, 4779563.943, 0.0, -0.01]
+HySpex spatial_ref  : PROJCS["NAD_1983_2011_UTM_Zone_18N",GEOGCS["GCS_NAD_1983_2011",DATUM["D_NAD_1983_2011",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNI...
+Sign verification   : GT[1] > 0 (Easting increases with H5_c), GT[5] < 0 (Northing decreases with H5_r)
+Loaded GPS Excel Sheet1 (header=None): 167 total rows, dropped 28 NaN-label rows -> 139 labeled points.
+GPS Category Counts : {'PFM1_Brown': 58, 'PFM1_Green': 50, 'Region_Corner': 12, 'False_Alarm_Object': 11, 'R4_Large_UXO': 5, 'Cal_Panel': 3}
+GPS Cover Counts    : {'Unspecified': 75, 'PC': 32, 'C': 17, 'DC': 15}
+
+--- R4 ALIGNMENT CALIBRATION CHECK (Median Shift: Δrow=-3.60 cm, Δcol=-0.60 cm) ---
+Group          | GPS Label                | VerID     |  Δrow(cm) |  Δcol(cm) |  RawDist | PostShift | Status
+------------------------------------------------------------------------------------------------------------
+R4_Cal_Panels  | R4_Ref_cal_panel_20%_reflectance | P1_20pct  |     -18.2 |      -7.7 |     19.8 |      16.2 | ALIGNED
+R4_Cal_Panels  | R4_Ref_cal_panel_50%_reflectance | P2_80pct  |     -47.4 |      -9.6 |     48.4 |      44.7 | ALIGNED
+R4_Cal_Panels  | R4_Ref_cal_panel_80%_reflectance | P3_panel  |     -48.3 |      -0.3 |     48.3 |      44.7 | ALIGNED
+R4_G_targets   | R4_G9                    | T1        |      -2.8 |      +1.9 |      3.4 |       2.6 | ALIGNED
+R4_G_targets   | R4_G8                    | T2        |      -8.4 |      -0.6 |      8.4 |       4.8 | ALIGNED
+R4_G_targets   | R4_G7                    | T3        |      -9.7 |      -3.1 |     10.2 |       6.6 | ALIGNED
+R4_G_targets   | R4_G4                    | T4        |      +2.5 |      -6.7 |      7.2 |       8.6 | ALIGNED
+R4_G_targets   | R4_G5                    | T5        |      -5.5 |      +0.8 |      5.6 |       2.4 | ALIGNED
+R4_G_targets   | R4_G6                    | T6        |      -8.2 |      -5.2 |      9.7 |       6.5 | ALIGNED
+R4_G_targets   | R4_G3                    | T7        |      -2.6 |      -5.2 |      5.8 |       4.7 | ALIGNED
+R4_G_targets   | R4_G2                    | T8        |      -5.5 |      -1.9 |      5.8 |       2.3 | ALIGNED
+R4_G_targets   | R4_G1                    | T9        |      -3.6 |      -1.8 |      4.0 |       1.2 | ALIGNED
+R4_Large_UXO   | R4_Green_mine            | L1        |      -2.6 |      +2.2 |      3.4 |       3.0 | ALIGNED
+R4_Large_UXO   | R4_PMN                   | L2        |      +0.2 |      +1.8 |      1.8 |       4.5 | ALIGNED
+R4_Large_UXO   | R4_MON-50                | L3        |      +3.3 |      -0.6 |      3.4 |       6.9 | ALIGNED
+R4_Large_UXO   | R4_Projectile_Head       | L4        |      +0.9 |      -0.1 |      0.9 |       4.5 | ALIGNED
+R4_Large_UXO   | R4_Black_Tube            | L5        |      -3.4 |      +0.7 |      3.5 |       1.3 | ALIGNED
+
+In-Swath GPS Reference Points: 33 / 139 (computed in 0.33s)
+Group                |    N | B1>=3(50cm) | RX>=3(50cm) | PCA>=3(50cm) | B1>=3(100cm)
+----------------------------------------------------------------------------------
+PFM1_Green           |   15 |          13 |          15 |           15 |           15
+PFM1_Brown           |    8 |           8 |           8 |            8 |            8
+R4_Large_UXO         |    5 |           5 |           5 |            5 |            5
+False_Alarm_Object   |    1 |           1 |           1 |            1 |            1
+Cal_Panel            |    3 |           3 |           3 |            3 |            3
+Region_Corner        |    1 |           1 |           1 |            1 |            1
+
+Generated 3 figures (300 DPI) in 7.10s:
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\raw_feature_analysis\figC1_raw_comparable_roc.png (515.5 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\raw_feature_analysis\figC2_feature_response_characterization.png (1065.4 KB)
+  - F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\raw_feature_analysis\figC3_unreliable_gps_reference_map.png (22282.1 KB)
+Exported GPS Audit CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\raw_feature_analysis\gps_unreliable_reference_audit.csv (33 rows)
+Exported Features CSV  : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB1_roc_outputs_319b\raw_feature_analysis\object_feature_characterization.csv (19 rows)
+Total Subtask C time   : 13.65s

@@ -48,6 +48,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from hyspex_band_mask import (
+    EXCLUDED_WINDOWS_NM,
+    EXPECTED_CLEAN_BANDS,
+    WL_MAX_NM,
+    WL_MIN_NM,
+    get_hyspex_clean_band_mask,
+)
+
 # Reuse verified 21-object registry, coordinate transform, GaussGM filter, and Tee logger
 from stepA_fullstrip_w13_and_target_audit import (
     DIRT_R_NORTH,
@@ -975,9 +983,17 @@ def plot_figB4_top_unknown_spectra(
         hr, hc = int(u["H5_r"]), int(u["H5_c"])
         core_spec, e_bg, env_lo, env_hi = extract_local_4bar_endmembers_cpu(h5_raw_path, meta, hr, hc)
 
-        # Break plot across water-vapor gaps (1340-1460 nm, 1790-1960 nm) so lines don't bridge gaps
-        segs = [(wl < 1340.0), (wl > 1460.0) & (wl < 1790.0), (wl > 1960.0)]
+        # Break plot across all excluded atmospheric/splice gaps so lines don't bridge gaps
+        gaps = sorted(EXCLUDED_WINDOWS_NM, key=lambda g: g[0])
+        segs: list[np.ndarray] = []
+        prev_hi = -np.inf
+        for lo_w, hi_w in gaps:
+            segs.append((wl > prev_hi) & (wl < lo_w))
+            prev_hi = hi_w
+        segs.append(wl > prev_hi)
         for s_i, sm in enumerate(segs):
+            if not np.any(sm):
+                continue
             ax.fill_between(
                 wl[sm], env_lo[sm], env_hi[sm], color="#B0BEC5", alpha=0.35,
                 label="Local 4-bar 5–95%" if s_i == 0 else None,
@@ -992,7 +1008,7 @@ def plot_figB4_top_unknown_spectra(
                 label="Candidate 3×3 core" if s_i == 0 else None,
             )
 
-        for lo_w, hi_w in ((1340.0, 1460.0), (1790.0, 1960.0)):
+        for lo_w, hi_w in gaps:
             ax.axvspan(lo_w, hi_w, color="0.90", alpha=0.8, zorder=0)
 
         tag_bits = []
@@ -1007,7 +1023,7 @@ def plot_figB4_top_unknown_spectra(
             f"Z_B1={u['Z_B1_primary']:.2f}, Z_RX={u['Z_RX']:.1f} | {' + '.join(tag_bits)}",
             fontsize=8.6, fontweight="bold",
         )
-        ax.set_xlim(420.0, 2460.0)
+        ax.set_xlim(WL_MIN_NM - 5.0, WL_MAX_NM + 10.0)
         ymax = max(0.35, min(1.08, float(max(np.nanmax(core_spec), np.nanmax(e_bg))) * 1.15))
         ax.set_ylim(0.0, ymax)
         ax.grid(True, alpha=0.25)
@@ -1274,6 +1290,14 @@ def main() -> None:
                 in_t1 = bool(np.any(d2 <= nms_r2))
             unk_export_cands.append((cid, 1 if in_t1 else 2, cl))
 
+        # Fail-fast deduplication invariant: exported Tier 1+2 non-glint count must equal Part 2 / figB2 count
+        n_exp_t12_ng = sum(1 for _, tn, cl in unk_export_cands if (tn in (1, 2)) and (not cl["veg_glint"]))
+        if n_exp_t12_ng != p_tiers[1]["n_unk_nonglint"]:
+            raise AssertionError(
+                f"Tier 1/2 deduplication mismatch: exported {n_exp_t12_ng} non-glint rows vs "
+                f"Part 2 count {p_tiers[1]['n_unk_nonglint']}"
+            )
+
         t3_added = 0
         for cl in t3_clusters:
             if t3_added >= TIER3_TOP_UNKNOWN_EXPORT:
@@ -1297,11 +1321,13 @@ def main() -> None:
         unk_coords = [(cl["h5_r"], cl["h5_c"]) for _, _, cl in unk_export_cands]
 
         meta = inspect_h5_metadata(H5_PATH)
+        if int(meta["n_bands"]) != EXPECTED_CLEAN_BANDS:
+            raise RuntimeError(f"Expected {EXPECTED_CLEAN_BANDS} retained bands, got {meta['n_bands']}.")
         t_sp0 = time.perf_counter()
         raw_metrics_all = sample_raw_core_metrics(H5_PATH, meta, known_coords + unk_coords)
         raw_known = raw_metrics_all[: len(known_coords)]
         raw_unk = raw_metrics_all[len(known_coords) :]
-        print(f"\nSampled raw 416-band 3x3 reflectance metrics for {len(raw_metrics_all)} objects/candidates in {time.perf_counter() - t_sp0:.2f}s")
+        print(f"\nSampled raw {meta['n_bands']}-band 3x3 reflectance metrics for {len(raw_metrics_all)} objects/candidates in {time.perf_counter() - t_sp0:.2f}s")
 
         csv_rows: list[dict] = []
         # A) Known 19 objects

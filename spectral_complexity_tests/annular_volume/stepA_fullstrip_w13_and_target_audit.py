@@ -45,7 +45,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-# Reuse verified GPU Vol_5^{3EM} (n*=5) kernel, 416-band hygiene, and 4-bar builders
+from hyspex_band_mask import (
+    EXPECTED_CLEAN_BANDS,
+    get_hyspex_clean_band_mask,
+    write_band_mask_attrs,
+)
+
+# Reuse verified GPU Vol_5^{3EM} (n*=5) kernel, 319-band clean mask, and 4-bar builders
 from run_archB1_3em_fullstrip import (
     B1_EPS,
     CHUNK_EVAL_ROWS,
@@ -78,10 +84,10 @@ from test_b1_9target_narrow_win_and_gm import (
 # TOP-OF-FILE PATHS, GEOMETRY & 21-OBJECT COORDINATE REGISTRY
 # =============================================================================
 EXISTING_FULLSTRIP_H5 = (
-    SCRIPT_DIR / "archB1_3em_outputs" / "archB1_3em_fullstrip_results.h5"
+    SCRIPT_DIR / "archB1_3em_outputs_319b" / "archB1_3em_fullstrip_results_319b.h5"
 )
-OUT_W13_H5 = SCRIPT_DIR / "archB1_3em_outputs" / "archB1_w13_fullstrip.h5"
-OUT_ROC_DIR = SCRIPT_DIR / "archB1_roc_outputs"
+OUT_W13_H5 = SCRIPT_DIR / "archB1_3em_outputs_319b" / "archB1_w13_fullstrip_319b.h5"
+OUT_ROC_DIR = SCRIPT_DIR / "archB1_roc_outputs_319b"
 OUT_LOG_TXT = OUT_ROC_DIR / "stepA_run_summary.txt"
 OUT_CSV = OUT_ROC_DIR / "stepA_21object_audit.csv"
 OUT_FIG = OUT_ROC_DIR / "figA_21object_verification_and_w13_parity.png"
@@ -239,7 +245,7 @@ def compute_and_save_w13_fullstrip(
     w13_maps: dict[str, np.ndarray] = {
         "V_raw_3em_w13": np.full((full_h, full_w), np.nan, dtype=np.float32),
         "Vol_omega_w13_budget": np.full((full_h, full_w), np.nan, dtype=np.float32),
-        "Vol_omega_w13_fullbar": np.full((full_h, full_w), np.nan, dtype=np.float32),
+        "Vol_Omega_w13_fullbar": np.full((full_h, full_w), np.nan, dtype=np.float32),
         "B1_w13_budget": np.full((full_h, full_w), np.nan, dtype=np.float32),
         "B1_w13_fullbar": np.full((full_h, full_w), np.nan, dtype=np.float32),
     }
@@ -320,7 +326,7 @@ def compute_and_save_w13_fullstrip(
 
         w13_maps["V_raw_3em_w13"][gr_idx, gc_idx] = vin.to(torch.float32).cpu().numpy()
         w13_maps["Vol_omega_w13_budget"][gr_idx, gc_idx] = vom_B.to(torch.float32).cpu().numpy()
-        w13_maps["Vol_omega_w13_fullbar"][gr_idx, gc_idx] = vom_C.to(torch.float32).cpu().numpy()
+        w13_maps["Vol_Omega_w13_fullbar"][gr_idx, gc_idx] = vom_C.to(torch.float32).cpu().numpy()
         w13_maps["B1_w13_budget"][gr_idx, gc_idx] = b1_B.to(torch.float32).cpu().numpy()
         w13_maps["B1_w13_fullbar"][gr_idx, gc_idx] = b1_C.to(torch.float32).cpu().numpy()
 
@@ -389,7 +395,7 @@ def compute_and_save_w13_fullstrip(
         hf.attrs["source_hdf5"] = str(h5_raw_path)
         hf.attrs["reference_fullstrip_h5"] = str(existing_h5_path)
         hf.attrs["eval_stride"] = 1
-        hf.attrs["n_bands_retained"] = int(meta["n_bands"])
+        write_band_mask_attrs(hf, meta["wl_all"], raw_fill_invalid_mask=meta.get("raw_fill_invalid_mask"))
         hf.attrs["n_star"] = int(N_STAR)
         hf.attrs["W_in"] = int(W_IN_NEW)
         hf.attrs["t_guard_px"] = int(T_GUARD)
@@ -403,8 +409,6 @@ def compute_and_save_w13_fullstrip(
         hf.attrs["erode_w13_px"] = int(ERODE_W13_PX)
         hf.attrs["erode_w17_px"] = int(ERODE_W17_PX)
         hf.attrs["erode_w25_px"] = int(ERODE_W25_PX)
-        hf.attrs["retained_wavelengths_nm"] = meta["wl_kept"]
-        hf.attrs["retained_band_mask"] = meta["keep_band"].astype(np.uint8)
         if meta["geotransform"] is not None:
             hf.attrs["GeoTransform"] = meta["geotransform"]
         if meta["spatial_ref"] is not None:
@@ -897,8 +901,8 @@ def main() -> None:
         print(f"Log & Figure Output  : {OUT_ROC_DIR}")
 
         meta = inspect_h5_metadata(H5_PATH)
-        if int(meta["n_bands"]) != 416:
-            raise RuntimeError(f"Expected 416 retained bands, got {meta['n_bands']}.")
+        if int(meta["n_bands"]) != EXPECTED_CLEAN_BANDS:
+            raise RuntimeError(f"Expected {EXPECTED_CLEAN_BANDS} retained bands, got {meta['n_bands']}.")
         registry = build_object_registry(int(meta["full_w"]))
 
         # Part 1: Full-strip W_in = 13 compute & companion HDF5 persistence

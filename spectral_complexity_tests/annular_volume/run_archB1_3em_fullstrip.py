@@ -57,16 +57,26 @@ for p in (SCRIPT_DIR, GV_DIR):
         sys.path.insert(0, str(p))
 
 import SpecComplex as gv_ref  # Reference implementation from growing_volume_test/
+from hyspex_band_mask import (
+    BAND_MASK_TAG,
+    EXCLUDED_WINDOWS_NM,
+    EXPECTED_CLEAN_BANDS,
+    WL_MAX_NM,
+    WL_MIN_NM,
+    get_hyspex_clean_band_mask,
+    write_band_mask_attrs,
+)
 
 
 # =============================================================================
 # TOP-OF-FILE CONFIGURATION & PHYSICAL CONSTANTS
 # =============================================================================
 H5_PATH = Path(
-    r"C:\satelliteImagery\hyspex\20250910_GE18\dual\HySpex_Ortho_Stack_10092025_ge18_1cm_3_01.h5"
+    r"C:\satelliteImagery\hyspex\20250910_GE18\dual\10092025_ge18_1cm_3_01_Mjolnir_float32_geo_VS620.h5"
 )
-OUT_DIR = SCRIPT_DIR / "archB1_3em_outputs"
-OUT_H5 = OUT_DIR / "archB1_3em_fullstrip_results.h5"
+OUT_DIR = SCRIPT_DIR / "archB1_3em_outputs_319b"
+OUT_H5 = OUT_DIR / "archB1_3em_fullstrip_results_319b.h5"
+OUT_LOG_TXT = OUT_DIR / "run_archB1_3em_fullstrip_319b_summary.txt"
 
 GSD_CM = 1.0
 N_STAR = 5                     # Fixed endmember count n* = 5 (no h_cutoff)
@@ -76,16 +86,14 @@ MIN_VALID_FRAC_OMEGA = 0.85    # >= 85% valid non-fill pixels in Omega
 B1_EPS = 1e-30                 # Underflow-only guard preserving exact scale invariance
 SAT_THRESH = 0.995             # Specular leaf-glint saturation flag threshold
 
-# Spectral band hygiene (matching test_annular_simplex_archB.py: 416 retained bands)
-WL_MIN_NM = 425.0
-WL_MAX_NM = 2450.0
-WATER_VAPOR_WINDOWS_NM = ((1340.0, 1460.0), (1790.0, 1960.0))
+# Spectral band hygiene: single-source-of-truth 319-band clean HySpex subset (hyspex_band_mask.py)
+WATER_VAPOR_WINDOWS_NM = EXCLUDED_WINDOWS_NM
 
 # Literature dual-window statistical baseline geometry (Reed & Yu 1990; Matteoli et al. 2010)
 W_IN_LIT = 3                   # 3x3 core test average
 W_GUARD_LIT = 25               # 25x25 guard clearing both 12x7 and 21x13 objects
 W_OUT_LIT = 49                 # 49x49 outer window
-RING_STRIDE_LIT = 2            # Stride=2 -> M = 456 > B = 416 (full-rank, identical cond_reg=3.79e4 to M=1776)
+RING_STRIDE_LIT = 2            # Stride=2 -> M = 456 > B = 319 (full-rank covariance)
 K_PCA_LIT = N_STAR - 1         # 4 principal components matching n* = 5 simplex dimension
 
 # Physical target centroids verified on central dirt patch (1 cm GSD)
@@ -583,7 +591,7 @@ def gpu_rlrx_and_pca_lit(
 # 3. HDF5 METADATA, BAND HYGIENE, VERIFICATION & HARDWARE BENCHMARK
 # =============================================================================
 def inspect_h5_metadata(h5_path: Path) -> dict:
-    """Load wavelengths, GeoTransform, CRS, and derive strict 416-band hygiene mask."""
+    """Load wavelengths, GeoTransform, CRS, and derive verified 319-band clean mask."""
     if not h5_path.exists():
         raise FileNotFoundError(f"HDF5 dataset not found: {h5_path}")
     with h5py.File(h5_path, "r") as f:
@@ -597,17 +605,17 @@ def inspect_h5_metadata(h5_path: Path) -> dict:
         spatial_ref = sr.attrs["spatial_ref"] if "spatial_ref" in sr.attrs else None
         probe = sr[0, :, 2400:2450, 250:350]
 
-    keep_band = (wl_all >= WL_MIN_NM) & (wl_all <= WL_MAX_NM)
-    for lo, hi in WATER_VAPOR_WINDOWS_NM:
-        keep_band &= ~((wl_all >= lo) & (wl_all <= hi))
     probe_flat = probe.reshape(n_wl, -1)
-    keep_band &= np.all(np.isfinite(probe_flat) & (probe_flat != fillvalue) & (probe_flat >= 0.0), axis=1)
-    keep_band &= np.std(probe_flat, axis=1) > 1e-6
+    probe_invalid = ~(
+        np.all(np.isfinite(probe_flat) & (probe_flat != fillvalue) & (probe_flat >= 0.0), axis=1)
+        & (np.std(probe_flat, axis=1) > 1e-6)
+    )
+    keep_band = get_hyspex_clean_band_mask(
+        wl_all, raw_fill_invalid_mask=probe_invalid, expected_count=EXPECTED_CLEAN_BANDS
+    )
 
     wl_kept = wl_all[keep_band].copy()
     n_bands = int(keep_band.sum())
-    if n_bands < 50:
-        raise RuntimeError(f"Unexpectedly low retained band count: {n_bands}")
 
     return {
         "n_wl_raw": n_wl,
@@ -618,6 +626,8 @@ def inspect_h5_metadata(h5_path: Path) -> dict:
         "wl_all": wl_all,
         "wl_kept": wl_kept,
         "keep_band": keep_band,
+        "raw_fill_invalid_mask": probe_invalid,
+        "band_mask_name": BAND_MASK_TAG,
         "geotransform": geotransform,
         "spatial_ref": spatial_ref,
     }
@@ -627,8 +637,8 @@ def load_rows_scaled(
     h5_path: Path, r0: int, r1: int, c0: int, c1: int, meta: dict
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Load [r0:r1, c0:c1] from HDF5, prune to 416 bands, compute valid_mask & saturation_mask
-    without interpolating fill values, and return:
+    Load [r0:r1, c0:c1] from HDF5, prune to clean retained bands, compute valid_mask &
+    saturation_mask without interpolating fill values, and return:
       - cube_scaled_zeroed : (B, H, W) float32 scaled by 1/sqrt(B), 0.0 where invalid
       - valid_px           : (H, W) bool
       - sat_px             : (H, W) bool (max unscaled reflectance >= 0.995 on valid px)
@@ -1467,7 +1477,7 @@ def run_stage2_fullstrip(
     with h5py.File(out_h5, "w") as hf:
         hf.attrs["source_hdf5"] = str(h5_path)
         hf.attrs["eval_stride"] = 1
-        hf.attrs["n_bands_retained"] = meta["n_bands"]
+        write_band_mask_attrs(hf, meta["wl_all"], raw_fill_invalid_mask=meta.get("raw_fill_invalid_mask"))
         hf.attrs["n_star"] = N_STAR
         hf.attrs["t_guard_px"] = T_GUARD
         hf.attrs["W_in_opt"] = w_in_opt
@@ -1479,8 +1489,6 @@ def run_stage2_fullstrip(
         )
         hf.attrs["R_LRX_lit_lambda"] = lam_rx
         hf.attrs["PCA_res_lit_k_pca"] = K_PCA_LIT
-        hf.attrs["retained_wavelengths_nm"] = meta["wl_kept"]
-        hf.attrs["retained_band_mask"] = meta["keep_band"].astype(np.uint8)
         if meta["geotransform"] is not None:
             hf.attrs["GeoTransform"] = meta["geotransform"]
         if meta["spatial_ref"] is not None:
@@ -2296,8 +2304,39 @@ def plot_fig4_anomaly_catalog(
 # =============================================================================
 # 8. MAIN ENTRY POINT & ADVISOR-READY CONSOLE REPORT
 # =============================================================================
+class _TeeLogger:
+    """Mirror stdout to both terminal and persistent UTF-8 summary log."""
+
+    def __init__(self, log_path: Path):
+        self._terminal = sys.stdout
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = open(log_path, "w", encoding="utf-8")
+
+    def write(self, msg: str) -> int:
+        self._terminal.write(msg)
+        self._file.write(msg)
+        return len(msg)
+
+    def flush(self) -> None:
+        self._terminal.flush()
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    tee = _TeeLogger(OUT_LOG_TXT)
+    sys.stdout = tee
+    try:
+        _run_main()
+    finally:
+        sys.stdout = tee._terminal
+        tee.close()
+
+
+def _run_main() -> None:
     t_wall0 = time.perf_counter()
 
     if not torch.cuda.is_available():
@@ -2357,7 +2396,7 @@ def main() -> None:
     print("=" * 116)
     print(f"  GPU vs growing_volume_test/SpecComplex.py rel_err : {verif['err_gpu_vs_ref']:.3e}")
     print(f"  CPU vs growing_volume_test/SpecComplex.py rel_err : {verif['err_cpu_vs_ref']:.3e}")
-    print(f"  Scaling Vol(X/sqrt(416)) vs Vol(X)/416 rel_err    : {verif['err_scale_conv']:.3e}")
+    print(f"  Scaling Vol(X/sqrt({meta['n_bands']})) vs Vol(X)/{meta['n_bands']} rel_err    : {verif['err_scale_conv']:.3e}")
     print(f"  S_B1_direct 0.3x reflectance scaling rel_err      : {verif['err_03x']:.3e}")
     print(f"  GPU R_LRX_lit / PCA_res_lit vs FP64 rel_err       : {verif['err_rx_lit']:.3e} / {verif['err_pca_lit']:.3e}")
     print(f"  200-row benchmark (W_in=17)                       : GPU={verif['t_gpu_200']:.3f}s vs CPU={verif['t_cpu_200_est']:.2f}s ({verif['gpu_speedup']:.1f}x)")
