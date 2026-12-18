@@ -1,0 +1,49 @@
+==================================================================================================
+Pixel-Exact Implemented Window Schematics Renderer (Pure Matplotlib Vector)
+==================================================================================================
+Render Mode           : --only all
+B1 Output Directory   : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB_methodology
+COMPARISON_W_IN       : 13 px
+MATCH_PHYSICAL_SCALE  : False
+ArchC Output Directory: F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology
+RENDER_ARCHC_VS_RLRX  : True (physical scale=True)
+SHOW_TARGET_OVERLAY   : True (12x7 px)
+
+--- Verified Implemented Window Configurations ---
+Key                      |   |W_in| | W_guard | W_out | |Omega| | |Om|/|W_in|
+------------------------------------------------------------------------------
+window_B1_w13_fullbar    |  169 (13) |      23 |    25 |      92 |      0.5444
+window_B1_w13_budget     |  169 (13) |      23 |    25 |      36 |      0.2130
+window_B1_w17_budget     |  289 (17) |      27 |    29 |      44 |      0.1522
+window_RLRX_PCA_lit      |    9 ( 3) |      25 |    49 |     456 |     50.6667
+
+--- Verified Architecture C Window Configurations (All W_in = 3x3, 9 px) ---
+Key                                    | |W_in| | |Omega| | |Om U W_in| | |U|/|Om| | W_out |  R_min |  R_max | NN_min_cm
+--------------------------------------------------------------------------------------------------------------------
+window_ArchC_3x3_g25_sq1px             |      9 |     104 |         113 |   1.0865 |    27 |  13.00 |  18.38 |      1.00
+window_ArchC_C1a_cardinal_3x1_radial   |      9 |      12 |          21 |   1.7500 |    31 |  13.00 |  15.00 |      1.00
+window_ArchC_C1b_cardinal_3x1_tangential |      9 |      12 |          21 |   1.7500 |    27 |  13.00 |  13.04 |      1.00
+window_ArchC_C2_sparse_sq24            |      9 |      24 |          33 |   1.3750 |    27 |  13.00 |  18.38 |      4.00
+window_ArchC_C3_iso_circle16           |      9 |      16 |          25 |   1.5625 |    27 |  12.73 |  13.00 |      5.00
+
+Exported 19 vector/PNG schematic files in 7.08s:
+  - archB_methodology\fig_win_B1_w13_fullbar.png (227.9 KB)
+  - archB_methodology\fig_win_B1_w13_budget.png (200.6 KB)
+  - archB_methodology\fig_win_B1_w17_budget.png (195.8 KB)
+  - archB_methodology\fig_win_RLRX_PCA_lit.png (324.3 KB)
+  - archB_methodology\fig_win_comparison_B1_vs_RLRX.png (517.7 KB)
+  - archC_methodology\fig_win_ArchC_3x3_g25_sq1px.png (301.6 KB)
+  - archC_methodology\fig_win_ArchC_3x3_g25_sq1px.pdf (50.7 KB)
+  - archC_methodology\fig_win_ArchC_C1a_cardinal_3x1_radial.png (264.6 KB)
+  - archC_methodology\fig_win_ArchC_C1a_cardinal_3x1_radial.pdf (40.1 KB)
+  - archC_methodology\fig_win_ArchC_C1b_cardinal_3x1_tangential.png (261.3 KB)
+  - archC_methodology\fig_win_ArchC_C1b_cardinal_3x1_tangential.pdf (40.2 KB)
+  - archC_methodology\fig_win_ArchC_C2_sparse_sq24.png (276.6 KB)
+  - archC_methodology\fig_win_ArchC_C2_sparse_sq24.pdf (44.4 KB)
+  - archC_methodology\fig_win_ArchC_C3_iso_circle16.png (334.1 KB)
+  - archC_methodology\fig_win_ArchC_C3_iso_circle16.pdf (44.4 KB)
+  - archC_methodology\fig_win_ArchC_family_5configs.png (815.9 KB)
+  - archC_methodology\fig_win_ArchC_family_5configs.pdf (97.0 KB)
+  - archC_methodology\fig_win_ArchC_vs_RLRX_comparison.png (472.9 KB)
+  - archC_methodology\fig_win_ArchC_vs_RLRX_comparison.pdf (98.2 KB)
+Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archB_methodology\window_schematics_summary.txt

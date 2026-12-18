@@ -7,7 +7,11 @@ pixel-accurate 2D schematics of the implemented annular & literature baseline wi
   2. `window_B1_w13_budget`  : Sparse B1-Direct Regime B (W_in=13, t_guard=5, n_bar=9,  |Omega|=36)
   3. `window_B1_w17_budget`  : Secondary B1-Direct Regime B (W_in=17, t_guard=5, n_bar=11, |Omega|=44)
   4. `window_RLRX_PCA_lit`   : Literature R_LRX_lit / PCA_res_lit (W_in=3, W_guard=25, W_out=49, stride=2, M=456)
-  5. `window_ArchC_3x3_g25_sq1px` : Architecture C Vol_5^{3EM} (W_in=3, W_guard=25, W_out=27, closed 1-px square, |Omega|=104)
+  5. `window_ArchC_3x3_g25_sq1px`             : Architecture C0 Vol_5^{3EM} (W_in=3, W_guard=25, W_out=27, closed 1-px square, |Omega|=104)
+  6. `window_ArchC_C1a_cardinal_3x1_radial`   : Architecture C1a (W_in=3, W_guard=25, W_out=31, 4 cardinal 3x1 radial spokes, |Omega|=12)
+  7. `window_ArchC_C1b_cardinal_3x1_tangential`: Architecture C1b (W_in=3, W_guard=25, W_out=27, 4 cardinal 3x1 tangential bars, |Omega|=12)
+  8. `window_ArchC_C2_sparse_sq24`            : Architecture C2 (W_in=3, W_guard=25, W_out=27, 24-pt sparse square perimeter, |Omega|=24)
+  9. `window_ArchC_C3_iso_circle16`           : Architecture C3 (W_in=3, D_guard=25 circular, W_out=27, 16-pt iso-radius circle, |Omega|=16)
 
 Exports standalone single-panel figures and comparison figures in 300 DPI PNG
 and vector PDF under `archB1_roc_outputs/window_schematics/` (B1 / R_LRX) and
@@ -39,7 +43,7 @@ if hasattr(sys.stdout, "reconfigure"):
 # TOP-OF-FILE CONFIGURABLE SWITCHES & OUTPUT PATHS
 # =============================================================================
 SCRIPT_DIR = Path(__file__).resolve().parent
-OUT_DIR = SCRIPT_DIR / "archB1_roc_outputs" / "window_schematics"
+OUT_DIR = SCRIPT_DIR / "archB_methodology"
 ARCHC_OUT_DIR = SCRIPT_DIR / "archC_methodology"
 
 SHOW_TARGET_OVERLAY: bool = True       # Toggle 12 x 7 px (11.9 x 6.4 cm) primary target outline
@@ -170,6 +174,63 @@ def build_square_ring_stencil(w_out: int, w_guard: int, ring_stride: int) -> tup
     return np.asarray(drs, dtype=np.int64), np.asarray(dcs, dtype=np.int64)
 
 
+def build_archc_c1a_radial_stencil() -> tuple[np.ndarray, np.ndarray]:
+    """Architecture C1a: 4 cardinal 3x1 radial spokes outside 25x25 guard (12 px, W_out=31)."""
+    pts = [
+        (-15, 0), (-14, 0), (-13, 0),   # North spoke
+        (13, 0), (14, 0), (15, 0),      # South spoke
+        (0, -15), (0, -14), (0, -13),   # West spoke
+        (0, 13), (0, 14), (0, 15),      # East spoke
+    ]
+    arr = np.asarray(pts, dtype=np.int64)
+    return arr[:, 0], arr[:, 1]
+
+
+def build_archc_c1b_tangential_stencil() -> tuple[np.ndarray, np.ndarray]:
+    """Architecture C1b: 4 cardinal 3x1 tangential bars flush on 25x25 guard (12 px, W_out=27)."""
+    pts = [
+        (-13, -1), (-13, 0), (-13, 1),  # North bar
+        (13, -1), (13, 0), (13, 1),     # South bar
+        (-1, -13), (0, -13), (1, -13),  # West bar
+        (-1, 13), (0, 13), (1, 13),     # East bar
+    ]
+    arr = np.asarray(pts, dtype=np.int64)
+    return arr[:, 0], arr[:, 1]
+
+
+def build_archc_c2_sparse_sq24_stencil() -> tuple[np.ndarray, np.ndarray]:
+    """Architecture C2: 24-pt decorrelated sparse square perimeter (8-fold symmetry, 4-5 cm spacing)."""
+    vals = (-13, -9, -4, 0, 4, 9, 13)
+    pts = sorted(
+        {(-13, v) for v in vals}
+        | {(13, v) for v in vals}
+        | {(v, -13) for v in vals}
+        | {(v, 13) for v in vals}
+    )
+    arr = np.asarray(pts, dtype=np.int64)
+    return arr[:, 0], arr[:, 1]
+
+
+def build_archc_c3_iso_circle16_stencil() -> tuple[np.ndarray, np.ndarray]:
+    """Architecture C3: 16-pt iso-radius Pythagorean circular ring (R_guard=12.5, R_ring~13.0 cm)."""
+    pts = [
+        (-13, 0), (-12, -5), (-12, 5), (-9, -9), (-9, 9), (-5, -12), (-5, 12),
+        (0, -13), (0, 13),
+        (5, -12), (5, 12), (9, -9), (9, 9), (12, -5), (12, 5), (13, 0),
+    ]
+    arr = np.asarray(pts, dtype=np.int64)
+    return arr[:, 0], arr[:, 1]
+
+
+def compute_min_nn_dist(drs: np.ndarray, dcs: np.ndarray) -> float:
+    """Minimum Euclidean nearest-neighbor distance (in px = cm at 1 cm GSD) within Omega."""
+    coords = np.column_stack([drs.astype(np.float64), dcs.astype(np.float64)])
+    diff = coords[:, None, :] - coords[None, :, :]
+    dmat = np.hypot(diff[:, :, 0], diff[:, :, 1])
+    np.fill_diagonal(dmat, np.inf)
+    return float(np.min(dmat))
+
+
 # =============================================================================
 # IMPLEMENTED WINDOW CONFIGURATION REGISTRY
 # =============================================================================
@@ -179,7 +240,7 @@ class WindowSpec:
     out_stem: str
     title: str
     short_title: str
-    kind: str               # '4bar' or 'ring'
+    kind: str               # '4bar', 'ring', 'cardinal_radial', 'cardinal_tangential', 'sparse_square', 'iso_circle'
     w_in: int
     w_guard: int
     w_out: int
@@ -189,6 +250,10 @@ class WindowSpec:
     expected_omega: int = 0
     omega_label: str = ""
     omega_sub: str = ""
+    guard_shape: str = "square"   # 'square' or 'circle'
+    subtitle: str = ""
+    short_tag: str = ""
+    omega_summary_tag: str = ""
 
 
 WINDOW_SPECS: list[WindowSpec] = [
@@ -268,30 +333,143 @@ ARCHC_SPEC = WindowSpec(
     expected_omega=104,
     omega_label="1-px Square Annulus ($\\Omega$)",
     omega_sub="Closed ring (all 4 corners)\n$|\\Omega|=104$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=113$)",
+    guard_shape="square",
+    subtitle="3×3 Core | 25×25 Guard | Complete 1-px Square Annulus (1 cm GSD)",
+    short_tag="C0",
+    omega_summary_tag="1-px closed square",
 )
+
+ARCHC_SPECS: list[WindowSpec] = [
+    ARCHC_SPEC,
+    WindowSpec(
+        key="window_ArchC_C1a_cardinal_3x1_radial",
+        out_stem="fig_win_ArchC_C1a_cardinal_3x1_radial",
+        title="Architecture C1a: 4 Cardinal $3\\times 1$ Radial Spokes ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$)",
+        short_title="C1a Cardinal $3\\times 1$ Radial ($|\\Omega|=12$ px)",
+        kind="cardinal_radial",
+        w_in=3,
+        w_guard=25,
+        w_out=31,
+        t_guard=11,
+        expected_omega=12,
+        omega_label="4 Radial Spokes ($\\Omega$)",
+        omega_sub="Four $3\\times 1$ cardinal spokes\n$|\\Omega|=12$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=21$)",
+        guard_shape="square",
+        subtitle="3×3 Core | 25×25 Guard | 4 Cardinal 3×1 Radial Spokes, 31×31 Envelope (1 cm GSD)",
+        short_tag="C1a",
+        omega_summary_tag="4 cardinal 3×1 radial spokes",
+    ),
+    WindowSpec(
+        key="window_ArchC_C1b_cardinal_3x1_tangential",
+        out_stem="fig_win_ArchC_C1b_cardinal_3x1_tangential",
+        title="Architecture C1b: 4 Cardinal $3\\times 1$ Tangential Bars ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$)",
+        short_title="C1b Cardinal $3\\times 1$ Tangential ($|\\Omega|=12$ px)",
+        kind="cardinal_tangential",
+        w_in=3,
+        w_guard=25,
+        w_out=27,
+        t_guard=11,
+        expected_omega=12,
+        omega_label="4 Tangential Bars ($\\Omega$)",
+        omega_sub="Four $3\\times 1$ flush pads\n$|\\Omega|=12$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=21$)",
+        guard_shape="square",
+        subtitle="3×3 Core | 25×25 Guard | 4 Cardinal 3×1 Tangential Bars, 27×27 Envelope (1 cm GSD)",
+        short_tag="C1b",
+        omega_summary_tag="4 cardinal 3×1 tangential bars",
+    ),
+    WindowSpec(
+        key="window_ArchC_C2_sparse_sq24",
+        out_stem="fig_win_ArchC_C2_sparse_sq24",
+        title="Architecture C2: 24-Point Sparse Square Perimeter ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$)",
+        short_title="C2 Sparse Square Perimeter ($|\\Omega|=24$ px)",
+        kind="sparse_square",
+        w_in=3,
+        w_guard=25,
+        w_out=27,
+        t_guard=11,
+        expected_omega=24,
+        omega_label="Sparse Square Ring ($\\Omega$)",
+        omega_sub="8-fold symmetric ($4$–$5$ cm step)\n$|\\Omega|=24$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=33$)",
+        guard_shape="square",
+        subtitle="3×3 Core | 25×25 Guard | 24-Point Decorrelated Sparse Square Perimeter (1 cm GSD)",
+        short_tag="C2",
+        omega_summary_tag="24-pt sparse square (4–5 cm)",
+    ),
+    WindowSpec(
+        key="window_ArchC_C3_iso_circle16",
+        out_stem="fig_win_ArchC_C3_iso_circle16",
+        title="Architecture C3: 16-Point Iso-Radius Circular Ring ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$)",
+        short_title="C3 Iso-Radius Circle ($|\\Omega|=16$ px)",
+        kind="iso_circle",
+        w_in=3,
+        w_guard=25,
+        w_out=27,
+        t_guard=11,
+        expected_omega=16,
+        omega_label="Iso-Radius Ring ($\\Omega$)",
+        omega_sub="$R_{\\mathrm{ring}}\\approx 13.0$ cm (16 pts, $\\Delta s\\approx 5.0$ cm)\n$|\\Omega|=16$ px ($|\\Omega\\cup W_{\\mathrm{in}}|=25$)",
+        guard_shape="circle",
+        subtitle="3×3 Core | Circular Guard D=25 cm (R=12.5) | 16-Point Pythagorean Ring (1 cm GSD)",
+        short_tag="C3",
+        omega_summary_tag="16-pt circular ring, R~13.0 cm",
+    ),
+]
 
 
 def verify_archc_geometry(spec: WindowSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Fail-fast verification of Architecture C pixel counts, closed corners, and disjoint union."""
+    """Fail-fast verification of Architecture C pixel counts, guard clearance, symmetry, and disjoint union."""
     dr_in, dc_in, dr_om, dc_om = resolve_spec_offsets(spec)
     in_set = set(zip(dr_in.tolist(), dc_in.tolist()))
     om_set = set(zip(dr_om.tolist(), dc_om.tolist()))
 
     ho = spec.w_out // 2
+    hg = spec.w_guard // 2
     hi = spec.w_in // 2
-    expected_corners = {(-ho, -ho), (-ho, ho), (ho, -ho), (ho, ho)}
-    n_guard_excl = spec.w_guard * spec.w_guard - spec.w_in * spec.w_in
 
     if len(in_set) != 9 or not np.all(np.maximum(np.abs(dr_in), np.abs(dc_in)) <= hi):
         raise AssertionError(f"{spec.key}: W_in must satisfy max(|dr|, |dc|) <= {hi} with 9 pixels.")
-    if len(om_set) != 104 or not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) == ho):
-        raise AssertionError(f"{spec.key}: Omega must satisfy max(|dr|, |dc|) == {ho} with 104 pixels.")
-    if not expected_corners.issubset(om_set):
-        raise AssertionError(f"{spec.key}: missing closed-square corner pixels {expected_corners - om_set}.")
-    if not in_set.isdisjoint(om_set) or len(in_set | om_set) != 113:
-        raise AssertionError(f"{spec.key}: |Omega U W_in| must equal 113 disjoint pixels.")
-    if n_guard_excl != 616 or (spec.w_guard - spec.w_in) // 2 != 11:
-        raise AssertionError(f"{spec.key}: guard band must exclude 616 pixels with t_guard=11 px/side.")
+    if len(om_set) != spec.expected_omega:
+        raise AssertionError(f"{spec.key}: expected {spec.expected_omega} unique Omega pixels, got {len(om_set)}.")
+    if not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) <= ho):
+        raise AssertionError(f"{spec.key}: Omega extends beyond W_out={spec.w_out}.")
+    if not in_set.isdisjoint(om_set) or len(in_set | om_set) != 9 + spec.expected_omega:
+        raise AssertionError(f"{spec.key}: |Omega U W_in| must equal {9 + spec.expected_omega} disjoint pixels.")
+
+    if spec.guard_shape == "square":
+        if not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) > hg):
+            raise AssertionError(f"{spec.key}: Omega pixel intrudes into {spec.w_guard}x{spec.w_guard} square guard.")
+        n_guard_excl = spec.w_guard * spec.w_guard - spec.w_in * spec.w_in
+        if n_guard_excl != 616 or (spec.w_guard - spec.w_in) // 2 != 11:
+            raise AssertionError(f"{spec.key}: square guard must exclude 616 pixels with t_guard=11 px/side.")
+    elif spec.guard_shape == "circle":
+        radii = np.hypot(dr_om.astype(np.float64), dc_om.astype(np.float64))
+        r_guard = spec.w_guard / 2.0
+        if not np.all(radii > r_guard):
+            raise AssertionError(f"{spec.key}: Omega pixel intrudes into circular guard R={r_guard}.")
+    else:
+        raise ValueError(f"Unsupported guard_shape '{spec.guard_shape}' for {spec.key}.")
+
+    if spec.kind == "ring":
+        expected_corners = {(-ho, -ho), (-ho, ho), (ho, -ho), (ho, ho)}
+        if not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) == ho):
+            raise AssertionError(f"{spec.key}: C0 Omega must satisfy max(|dr|, |dc|) == {ho}.")
+        if not expected_corners.issubset(om_set):
+            raise AssertionError(f"{spec.key}: missing closed-square corner pixels {expected_corners - om_set}.")
+    elif spec.kind == "sparse_square":
+        if not np.all(np.maximum(np.abs(dr_om), np.abs(dc_om)) == ho):
+            raise AssertionError(f"{spec.key}: C2 Omega must lie strictly on max(|dr|, |dc|) == {ho}.")
+        nn_min = compute_min_nn_dist(dr_om, dc_om)
+        if abs(nn_min - 4.0) > 1e-9:
+            raise AssertionError(f"{spec.key}: C2 expected NN_min=4.0 cm, got {nn_min:.4f}.")
+    elif spec.kind == "iso_circle":
+        radii = np.hypot(dr_om.astype(np.float64), dc_om.astype(np.float64))
+        n_r13 = int(np.sum(np.isclose(radii, 13.0, atol=1e-9)))
+        n_diag = int(np.sum(np.isclose(radii, np.hypot(9.0, 9.0), atol=1e-9)))
+        if n_r13 != 12 or n_diag != 4:
+            raise AssertionError(f"{spec.key}: C3 expected 12 pts at r=13.0 and 4 at r=sqrt(162), got {n_r13}/{n_diag}.")
+        nn_min = compute_min_nn_dist(dr_om, dc_om)
+        if abs(nn_min - 5.0) > 1e-9:
+            raise AssertionError(f"{spec.key}: C3 expected NN_min=5.0 cm, got {nn_min:.4f}.")
     return dr_in, dc_in, dr_om, dc_om
 
 
@@ -310,6 +488,14 @@ def resolve_spec_offsets(spec: WindowSpec) -> tuple[np.ndarray, np.ndarray, np.n
         dr_om, dc_om = build_4bar_stencil(spec.w_in, n_bar, t_guard=spec.t_guard)
     elif spec.kind == "ring":
         dr_om, dc_om = build_square_ring_stencil(spec.w_out, spec.w_guard, ring_stride=spec.ring_stride)
+    elif spec.kind == "cardinal_radial":
+        dr_om, dc_om = build_archc_c1a_radial_stencil()
+    elif spec.kind == "cardinal_tangential":
+        dr_om, dc_om = build_archc_c1b_tangential_stencil()
+    elif spec.kind == "sparse_square":
+        dr_om, dc_om = build_archc_c2_sparse_sq24_stencil()
+    elif spec.kind == "iso_circle":
+        dr_om, dc_om = build_archc_c3_iso_circle16_stencil()
     else:
         raise ValueError(f"Unsupported WindowSpec kind '{spec.kind}'")
 
@@ -439,28 +625,56 @@ def draw_window_schematic(
     ax.hlines(edges, -hw_grid, hw_grid, colors=PALETTE["grid"], lw=0.45 if spec.w_out <= 31 else 0.35, zorder=1)
 
     # 2. Guard band (W_guard \ W_in) using an explicit compound hole PathPatch so hatching never enters W_in
-    outer_gd = np.array([[-hw_gd, -hw_gd], [hw_gd, -hw_gd], [hw_gd, hw_gd], [-hw_gd, hw_gd], [-hw_gd, -hw_gd]])
     inner_gd = np.array([[-hw_in, -hw_in], [-hw_in, hw_in], [hw_in, hw_in], [hw_in, -hw_in], [-hw_in, -hw_in]])
-    gd_verts = np.concatenate([outer_gd, inner_gd])
-    gd_codes = np.array(
-        [MplPath.MOVETO, MplPath.LINETO, MplPath.LINETO, MplPath.LINETO, MplPath.CLOSEPOLY] * 2
-    )
-    gd_patch = PathPatch(
-        MplPath(gd_verts, gd_codes),
-        facecolor=PALETTE["guard_fill"],
-        edgecolor=PALETTE["guard_hatch"],
-        hatch="////",
-        lw=0.6,
-        zorder=3,
-    )
-    ax.add_patch(gd_patch)
-    # Clean crisp guard outer border (matches Panel-a style)
-    ax.add_patch(
-        Rectangle(
-            (-hw_gd, -hw_gd), spec.w_guard, spec.w_guard,
-            fill=False, edgecolor=PALETTE["guard_border"], lw=1.45, zorder=5,
+    rect_codes = [MplPath.MOVETO, MplPath.LINETO, MplPath.LINETO, MplPath.LINETO, MplPath.CLOSEPOLY]
+    gd_codes = np.array(rect_codes * 2)
+
+    if spec.guard_shape == "circle":
+        theta = np.linspace(0.0, 2.0 * np.pi, 129, endpoint=True)
+        outer_circ = np.column_stack([hw_gd * np.cos(theta), hw_gd * np.sin(theta)])
+        circ_codes = [MplPath.MOVETO] + [MplPath.LINETO] * (len(theta) - 2) + [MplPath.CLOSEPOLY]
+        gd_patch = PathPatch(
+            MplPath(np.concatenate([outer_circ, inner_gd]), np.array(circ_codes + rect_codes)),
+            facecolor=PALETTE["guard_fill"],
+            edgecolor=PALETTE["guard_hatch"],
+            hatch="////",
+            lw=0.6,
+            zorder=3,
         )
-    )
+        ax.add_patch(gd_patch)
+        # Subtle dotted 25x25 square reference outline for comparison against circular clearance
+        ax.add_patch(
+            Rectangle(
+                (-hw_gd, -hw_gd), spec.w_guard, spec.w_guard,
+                fill=False, edgecolor=PALETTE["guard_border"], ls=":", lw=0.85, alpha=0.45, zorder=4,
+            )
+        )
+        # Crisp circular guard outer border (R_guard = 12.5 cm)
+        ax.add_patch(
+            Circle(
+                (0.0, 0.0), radius=hw_gd,
+                fill=False, edgecolor=PALETTE["guard_border"], lw=1.55, zorder=5,
+            )
+        )
+    else:
+        outer_gd = np.array([[-hw_gd, -hw_gd], [hw_gd, -hw_gd], [hw_gd, hw_gd], [-hw_gd, hw_gd], [-hw_gd, -hw_gd]])
+        gd_verts = np.concatenate([outer_gd, inner_gd])
+        gd_patch = PathPatch(
+            MplPath(gd_verts, gd_codes),
+            facecolor=PALETTE["guard_fill"],
+            edgecolor=PALETTE["guard_hatch"],
+            hatch="////",
+            lw=0.6,
+            zorder=3,
+        )
+        ax.add_patch(gd_patch)
+        # Clean crisp guard outer border (matches Panel-a style)
+        ax.add_patch(
+            Rectangle(
+                (-hw_gd, -hw_gd), spec.w_guard, spec.w_guard,
+                fill=False, edgecolor=PALETTE["guard_border"], lw=1.45, zorder=5,
+            )
+        )
 
     # 3. Outer annulus Omega (light steel-blue fill + steel-blue outline)
     if spec.kind == "4bar":
@@ -478,6 +692,73 @@ def draw_window_schematic(
                     (bx, by), bw, bh,
                     facecolor=PALETTE["omega_fill"], edgecolor=PALETTE["omega_border"],
                     lw=1.55, zorder=4,
+                )
+            )
+    elif spec.kind == "cardinal_radial":
+        spokes = [
+            (-0.5, hw_gd, 1.0, 3.0),           # North 3x1 radial spoke
+            (-0.5, -(hw_gd + 3.0), 1.0, 3.0),  # South 3x1 radial spoke
+            (-(hw_gd + 3.0), -0.5, 3.0, 1.0),  # West 3x1 radial spoke
+            (hw_gd, -0.5, 3.0, 1.0),           # East 3x1 radial spoke
+        ]
+        for bx, by, bw, bh in spokes:
+            ax.add_patch(
+                Rectangle(
+                    (bx, by), bw, bh,
+                    facecolor=PALETTE["omega_fill"], edgecolor=PALETTE["omega_border"],
+                    lw=1.55, zorder=4,
+                )
+            )
+    elif spec.kind == "cardinal_tangential":
+        pads = [
+            (-1.5, hw_gd, 3.0, 1.0),           # North 3x1 tangential bar
+            (-1.5, -(hw_gd + 1.0), 3.0, 1.0),  # South 3x1 tangential bar
+            (-(hw_gd + 1.0), -1.5, 1.0, 3.0),  # West 3x1 tangential bar
+            (hw_gd, -1.5, 1.0, 3.0),           # East 3x1 tangential bar
+        ]
+        for bx, by, bw, bh in pads:
+            ax.add_patch(
+                Rectangle(
+                    (bx, by), bw, bh,
+                    facecolor=PALETTE["omega_fill"], edgecolor=PALETTE["omega_border"],
+                    lw=1.55, zorder=4,
+                )
+            )
+    elif spec.kind == "sparse_square":
+        # Light dashed underlying 1-px square perimeter track so sparse 4-5 cm skipping is obvious
+        outer_om = np.array([[-hw_out, -hw_out], [hw_out, -hw_out], [hw_out, hw_out], [-hw_out, hw_out], [-hw_out, -hw_out]])
+        hole_om = np.array([[-hw_gd, -hw_gd], [-hw_gd, hw_gd], [hw_gd, hw_gd], [hw_gd, -hw_gd], [-hw_gd, -hw_gd]])
+        ax.add_patch(
+            PathPatch(
+                MplPath(np.concatenate([outer_om, hole_om]), gd_codes),
+                facecolor=PALETTE["omega_fill"], alpha=0.25,
+                edgecolor=PALETTE["omega_border"], ls="--", lw=1.0, zorder=3.5,
+            )
+        )
+        # Crisp 1x1 steel-blue cell fills strictly on the 24 sampled pixels
+        for dr_i, dc_i in zip(dr_om, dc_om):
+            ax.add_patch(
+                Rectangle(
+                    (float(dc_i) - 0.5, float(-dr_i) - 0.5), 1.0, 1.0,
+                    facecolor=PALETTE["omega_fill"], edgecolor=PALETTE["omega_border"],
+                    lw=1.35, zorder=4.5,
+                )
+            )
+    elif spec.kind == "iso_circle":
+        # Subtle dashed steel-blue reference circle at R = 13.0 cm connecting the 16 sampled pixels
+        ax.add_patch(
+            Circle(
+                (0.0, 0.0), radius=13.0,
+                fill=False, edgecolor=PALETTE["omega_border"], ls="--", lw=1.15, alpha=0.65, zorder=4,
+            )
+        )
+        # Crisp 1x1 steel-blue cell fills strictly on the 16 sampled pixels
+        for dr_i, dc_i in zip(dr_om, dc_om):
+            ax.add_patch(
+                Rectangle(
+                    (float(dc_i) - 0.5, float(-dr_i) - 0.5), 1.0, 1.0,
+                    facecolor=PALETTE["omega_fill"], edgecolor=PALETTE["omega_border"],
+                    lw=1.35, zorder=4.5,
                 )
             )
     else:
@@ -535,28 +816,36 @@ def draw_window_schematic(
     scale_ref = hw_grid  # scales margins proportionally when W_out=49 or locked physical scale
     fs_b = 7.4 if compact_fonts else 8.4
     fs_c = 7.3 if compact_fonts else 8.3
-    cap_sz = max(0.45, 0.032 * scale_ref)
+    cap_sz = max(0.42, 0.028 * scale_ref)
+    text_offset_h = cap_sz + max(0.55, 0.042 * scale_ref)
+    text_offset_v = cap_sz + max(0.45, 0.032 * scale_ref)
 
-    # Bottom horizontal brackets: W_in and W_out
-    y_b1 = -(hw_grid + max(1.3, 0.095 * scale_ref))
-    y_b2 = -(hw_grid + max(4.2, 0.295 * scale_ref))
+    # Bottom horizontal brackets: W_in and W_out (generous vertical clearance below ticks)
+    y_b1 = -(hw_grid + max(1.35, 0.095 * scale_ref))
+    y_b2 = -(hw_grid + max(5.2, 0.36 * scale_ref))
     _draw_bracket_h(
         ax, -hw_in, hw_in, y_b1,
         f"$W_{{\\mathrm{{in}}}} = {spec.w_in}$ px ({spec.w_in} cm)",
-        cap_h=cap_sz, text_offset=max(0.42, 0.03 * scale_ref), fontsize=fs_b, ext_y_top=-hw_in,
+        cap_h=cap_sz, text_offset=text_offset_h, fontsize=fs_b, ext_y_top=-hw_in,
     )
     _draw_bracket_h(
         ax, -hw_out, hw_out, y_b2,
         f"$W_{{\\mathrm{{out}}}} = {spec.w_out}$ px ({spec.w_out} cm)",
-        cap_h=cap_sz, text_offset=max(0.42, 0.03 * scale_ref), fontsize=fs_b, ext_y_top=-hw_out,
+        cap_h=cap_sz, text_offset=text_offset_h, fontsize=fs_b, ext_y_top=-hw_out,
     )
 
-    # Left vertical bracket: W_guard
+    # Left vertical bracket: W_guard (or circular D_guard)
     x_bl = -(hw_grid + max(1.4, 0.10 * scale_ref))
+    guard_bracket_lbl = (
+        f"$D_{{\\mathrm{{guard}}}} = {spec.w_guard}$ cm ($R={hw_gd:.1f}$)"
+        if spec.guard_shape == "circle"
+        else f"$W_{{\\mathrm{{guard}}}} = {spec.w_guard}$ px ({spec.w_guard} cm)"
+    )
     _draw_bracket_v(
         ax, x_bl, -hw_gd, hw_gd,
-        f"$W_{{\\mathrm{{guard}}}} = {spec.w_guard}$ px ({spec.w_guard} cm)",
-        cap_w=cap_sz, text_offset=max(0.45, 0.032 * scale_ref), fontsize=fs_b, ext_x_right=-hw_gd,
+        guard_bracket_lbl,
+        cap_w=cap_sz, text_offset=text_offset_v, fontsize=fs_b,
+        ext_x_right=0.0 if spec.guard_shape == "circle" else -hw_gd,
     )
 
     # Dedicated callout zones around perimeter (guaranteed non-overlapping)
@@ -582,6 +871,14 @@ def draw_window_schematic(
     # Top-Right: Outer Annulus Omega
     if spec.kind == "4bar":
         om_anchor = (hw_gd - 2.0, hw_gd + 0.5)
+    elif spec.kind == "cardinal_radial":
+        om_anchor = (0.5, hw_gd + 1.5)
+    elif spec.kind == "cardinal_tangential":
+        om_anchor = (1.5, hw_gd + 0.5)
+    elif spec.kind == "sparse_square":
+        om_anchor = (hw_out, 9.0)
+    elif spec.kind == "iso_circle":
+        om_anchor = (9.5, 9.0)
     elif spec.w_out - spec.w_guard == 2:
         # 1-px closed square ring: anchor along right edge so all 4 corner pixels remain unobstructed
         om_anchor = (0.5 * (hw_gd + hw_out), hw_gd - 1.0)
@@ -600,12 +897,18 @@ def draw_window_schematic(
 
     # Middle-Right: Guard Band
     gd_anchor = (0.5 * (hw_in + hw_gd), 0.0)
+    guard_hdr = "Circular Guard" if spec.guard_shape == "circle" else "Guard Band"
+    guard_sub = (
+        f"$D_{{\\mathrm{{guard}}}}={spec.w_guard}$ cm ($R={hw_gd:.1f}$)\nIsotropic clearance"
+        if spec.guard_shape == "circle"
+        else f"$t_{{\\mathrm{{guard}}}}={spec.t_guard}$ px/side\n($W_{{\\mathrm{{guard}}}}={spec.w_guard}\\times{spec.w_guard}$)"
+    )
     _draw_leader_callout(
         ax,
         anchor_xy=gd_anchor,
         text_xy=(call_x_right, 0.05 * hw_grid),
-        header="Guard Band",
-        sub=f"$t_{{\\mathrm{{guard}}}}={spec.t_guard}$ px/side\n($W_{{\\mathrm{{guard}}}}={spec.w_guard}\\times{spec.w_guard}$)",
+        header=guard_hdr,
+        sub=guard_sub,
         ha="left",
         hdr_color="#4A5568",
         fontsize=fs_c,
@@ -628,7 +931,7 @@ def draw_window_schematic(
     # Data limits leaving generous whitespace for brackets and callouts
     pad_l = max(8.5, 0.62 * scale_ref)
     pad_r = max(14.5, 0.98 * scale_ref)
-    pad_b = max(7.4, 0.52 * scale_ref)
+    pad_b = max(9.0, 0.62 * scale_ref)
     pad_t = max(4.2, 0.30 * scale_ref)
     ax.set_xlim(-(hw_grid + pad_l), hw_grid + pad_r)
     ax.set_ylim(-(hw_grid + pad_b), hw_grid + pad_t)
@@ -665,89 +968,204 @@ def _save_multi_format(
     return saved
 
 
-def render_archc_schematics(spec_map: dict[str, WindowSpec]) -> list[Path]:
-    """
-    Render Architecture C standalone schematic (with bottom formula callout box)
-    and optional 1x2 Architecture C vs. R-LRX physical-scale comparison figure
-    under `ARCHC_OUT_DIR` in both 300 DPI PNG and vector PDF.
-    """
-    ARCHC_OUT_DIR.mkdir(parents=True, exist_ok=True)
-    dr_in, _, dr_om, _ = verify_archc_geometry(ARCHC_SPEC)
-    n_guard_excl = ARCHC_SPEC.w_guard * ARCHC_SPEC.w_guard - ARCHC_SPEC.w_in * ARCHC_SPEC.w_in
-    n_union = int(dr_in.size + dr_om.size)
+def _draw_archc_family_summary_card(
+    ax_card: plt.Axes,
+    metrics_rows: list[tuple[str, int, int, float, int, float]],
+) -> None:
+    """Render shared legend, Architecture C union test statistic, and 5-config ablation summary card."""
+    ax_card.axis("off")
+    ax_card.set_xlim(0.0, 1.0)
+    ax_card.set_ylim(0.0, 1.0)
 
-    print("\n--- Verified Architecture C Window Configuration ---")
-    print(f"{'Key':28s} | {'|W_in|':>8s} | {'W_guard':>7s} | {'W_out':>5s} | {'|Omega|':>7s} | {'|Om U W_in|':>11s}")
-    print("-" * 82)
-    print(
-        f"{ARCHC_SPEC.key:28s} | {dr_in.size:4d} ({ARCHC_SPEC.w_in:2d}) | "
-        f"{ARCHC_SPEC.w_guard:7d} | {ARCHC_SPEC.w_out:5d} | {dr_om.size:7d} | {n_union:11d}"
-    )
-    print(
-        f"  Guard band : t_guard = {ARCHC_SPEC.t_guard} px/side ({n_guard_excl} excluded px) | "
-        f"Corners included: (+/-{ARCHC_SPEC.w_out // 2}, +/-{ARCHC_SPEC.w_out // 2})"
+    # Outer card container
+    ax_card.add_patch(
+        Rectangle(
+            (0.02, 0.02), 0.96, 0.96,
+            facecolor="#F7FAFC", edgecolor="#CBD5E0", lw=1.2, zorder=1,
+        )
     )
 
-    saved: list[Path] = []
-
-    # 1. Standalone Architecture C schematic (~7.0 x 7.2 in) with bottom formula callout box
-    fig = plt.figure(figsize=(7.0, 7.2), constrained_layout=True)
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 0.16], hspace=0.02)
-    ax = fig.add_subplot(gs[0])
-    ax_formula = fig.add_subplot(gs[1])
-    ax_formula.axis("off")
-
-    draw_window_schematic(
-        ax,
-        ARCHC_SPEC,
-        panel_title="3×3 Core | 25×25 Guard | Complete 1-px Square Annulus (1 cm GSD)",
-        show_target=SHOW_TARGET_OVERLAY,
-    )
-    # Style panel title as crisp subtitle directly beneath main figure title
-    ax.set_title(
-        "3×3 Core | 25×25 Guard | Complete 1-px Square Annulus (1 cm GSD)",
-        fontsize=9.0,
-        fontweight="medium",
-        color="#4A5568",
-        pad=4.0,
-    )
-    fig.suptitle(
-        ARCHC_SPEC.title,
-        fontsize=11.0,
-        fontweight="bold",
-        color="#1A202C",
+    ax_card.text(
+        0.50, 0.93,
+        "Architecture C Test Statistic & Ablation Matrix",
+        ha="center", va="top", fontsize=9.8, fontweight="bold", color="#1A202C", zorder=3,
     )
 
     formula_line = (
         r"$S_{\mathrm{ArchC}} = \sqrt{\frac{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega \cup W_{\mathrm{in}})}"
         r"{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega)}}$"
     )
-    summary_line = (
-        r"$|W_{\mathrm{in}}| = 9$ px   |   $|\Omega| = 104$ px (1-px closed square)   |   "
-        r"$|\Omega \cup W_{\mathrm{in}}| = 113$ px"
+    ax_card.text(
+        0.50, 0.79,
+        formula_line,
+        ha="center", va="center", fontsize=11.0, color="#1A202C",
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#CBD5E0", lw=0.9),
+        zorder=3,
     )
-    ax_formula.text(
-        0.5,
-        0.52,
-        f"{formula_line}\n{summary_line}",
-        ha="center",
-        va="center",
-        fontsize=9.6,
+
+    # Compact legend items
+    legend_items = [
+        (0.08, 0.63, PALETTE["in_fill"], PALETTE["in_border"], None, "Inner Core $W_{\\mathrm{in}}$ ($3\\times 3$, 9 px)"),
+        (0.08, 0.56, PALETTE["guard_fill"], PALETTE["guard_border"], "////", "Guard Band (25 cm, $t_{\\mathrm{guard}}=11$ px)"),
+        (0.08, 0.49, PALETTE["omega_fill"], PALETTE["omega_border"], None, "Sampled Background $\\Omega$ (dark-blue dots)"),
+        (0.08, 0.42, "none", PALETTE["target_edge"], None, f"Primary Target (${TARGET_W_PX}\\times{TARGET_H_PX}$ px, dashed)"),
+    ]
+    for lx, ly, fc, ec, ht, label in legend_items:
+        ls = "--" if fc == "none" else "-"
+        ax_card.add_patch(
+            Rectangle(
+                (lx, ly - 0.018), 0.055, 0.036,
+                facecolor=fc, edgecolor=ec, hatch=ht, ls=ls, lw=1.2, zorder=3,
+            )
+        )
+        if fc == PALETTE["omega_fill"]:
+            ax_card.scatter([lx + 0.0275], [ly], s=14, color=PALETTE["omega_dot"], zorder=4)
+        ax_card.text(lx + 0.075, ly, label, ha="left", va="center", fontsize=8.0, color="#2D3748", zorder=3)
+
+    # Compact verified metrics table
+    header = f"{'Cfg':4s} {'|Ω|':>4s} {'|U|':>4s} {'|U|/|Ω|':>7s} {'W_out':>5s} {'NN_min':>7s}"
+    lines = [header, "-" * len(header)]
+    for tag, n_om, n_u, ratio, w_out, nn_min in metrics_rows:
+        lines.append(f"{tag:4s} {n_om:4d} {n_u:4d} {ratio:7.3f} {w_out:5d} {nn_min:4.1f} cm")
+    ax_card.text(
+        0.50, 0.21,
+        "\n".join(lines),
+        ha="center", va="center", fontsize=7.6, family="monospace", color="#1A202C",
+        linespacing=1.35,
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#E2E8F0", lw=0.8),
+        zorder=3,
+    )
+
+
+def render_archc_schematics(spec_map: dict[str, WindowSpec]) -> list[Path]:
+    """
+    Render all 5 Architecture C standalone schematics (each with bottom formula callout box),
+    the 5-panel Architecture C family overview at locked 1:1 physical scale, and the optional
+    1x2 Architecture C0 vs. R-LRX physical-scale comparison figure under `ARCHC_OUT_DIR`
+    in both 300 DPI PNG and vector PDF.
+    """
+    ARCHC_OUT_DIR.mkdir(parents=True, exist_ok=True)
+    saved: list[Path] = []
+    metrics_rows: list[tuple[str, int, int, float, int, float]] = []
+
+    print("\n--- Verified Architecture C Window Configurations (All W_in = 3x3, 9 px) ---")
+    print(
+        f"{'Key':38s} | {'|W_in|':>6s} | {'|Omega|':>7s} | {'|Om U W_in|':>11s} | "
+        f"{'|U|/|Om|':>8s} | {'W_out':>5s} | {'R_min':>6s} | {'R_max':>6s} | {'NN_min_cm':>9s}"
+    )
+    print("-" * 116)
+
+    formula_line = (
+        r"$S_{\mathrm{ArchC}} = \sqrt{\frac{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega \cup W_{\mathrm{in}})}"
+        r"{\mathrm{Vol}_{5}^{3\mathrm{EM}}(\Omega)}}$"
+    )
+
+    for spec in ARCHC_SPECS:
+        dr_in, _, dr_om, dc_om = verify_archc_geometry(spec)
+        n_in = int(dr_in.size)
+        n_om = int(dr_om.size)
+        n_u = n_in + n_om
+        ratio = n_u / n_om
+        radii = np.hypot(dr_om.astype(np.float64), dc_om.astype(np.float64))
+        r_min, r_max = float(np.min(radii)), float(np.max(radii))
+        nn_min = compute_min_nn_dist(dr_om, dc_om)
+        metrics_rows.append((spec.short_tag, n_om, n_u, ratio, spec.w_out, nn_min))
+
+        print(
+            f"{spec.key:38s} | {n_in:6d} | {n_om:7d} | {n_u:11d} | "
+            f"{ratio:8.4f} | {spec.w_out:5d} | {r_min:6.2f} | {r_max:6.2f} | {nn_min:9.2f}"
+        )
+
+        # 1. Standalone Architecture C schematic (~7.0 x 7.2 in) with bottom formula callout box
+        fig = plt.figure(figsize=(7.0, 7.2), constrained_layout=True)
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 0.16], hspace=0.02)
+        ax = fig.add_subplot(gs[0])
+        ax_formula = fig.add_subplot(gs[1])
+        ax_formula.axis("off")
+
+        draw_window_schematic(
+            ax,
+            spec,
+            panel_title=spec.subtitle,
+            show_target=SHOW_TARGET_OVERLAY,
+        )
+        ax.set_title(
+            spec.subtitle,
+            fontsize=8.8,
+            fontweight="medium",
+            color="#4A5568",
+            pad=4.0,
+        )
+        fig.suptitle(
+            spec.title,
+            fontsize=10.8,
+            fontweight="bold",
+            color="#1A202C",
+        )
+
+        summary_line = (
+            f"$|W_{{\\mathrm{{in}}}}| = {n_in}$ px   |   $|\\Omega| = {n_om}$ px ({spec.omega_summary_tag})   |   "
+            f"$|\\Omega \\cup W_{{\\mathrm{{in}}}}| = {n_u}$ px"
+        )
+        ax_formula.text(
+            0.5,
+            0.52,
+            f"{formula_line}\n{summary_line}",
+            ha="center",
+            va="center",
+            fontsize=9.3,
+            color="#1A202C",
+            linespacing=1.75,
+            bbox=dict(
+                boxstyle="round,pad=0.55",
+                facecolor="#F7FAFC",
+                edgecolor="#CBD5E0",
+                linewidth=1.1,
+            ),
+            transform=ax_formula.transAxes,
+        )
+
+        saved.extend(_save_multi_format(fig, ARCHC_OUT_DIR, spec.out_stem, include_pdf=True))
+        plt.close(fig)
+
+    # 2. Combined 5-Panel Architecture C Family Overview (2 x 3 grid at locked 1:1 physical scale)
+    family_hw = max(s.w_out / 2.0 + GRID_PAD_PX for s in ARCHC_SPECS)
+    family_titles = [
+        "(a) C0 Complete Square (104 px)",
+        "(b) C1a Cardinal 3×1 Radial (12 px)",
+        "(c) C1b Cardinal 3×1 Tangential (12 px)",
+        "(d) C2 Sparse Square Perimeter (24 px)",
+        "(e) C3 Iso-Radius Circle (16 px)",
+    ]
+    fig_fam, axes_fam = plt.subplots(2, 3, figsize=(16.2, 11.2), constrained_layout=True)
+    flat_axes = axes_fam.ravel()
+    for ax_f, sp, ptitle in zip(flat_axes[:5], ARCHC_SPECS, family_titles):
+        draw_window_schematic(
+            ax_f,
+            sp,
+            panel_title=ptitle,
+            show_target=SHOW_TARGET_OVERLAY,
+            fixed_hw_grid=family_hw,
+            compact_fonts=True,
+        )
+    _draw_archc_family_summary_card(flat_axes[5], metrics_rows)
+    fig_fam.suptitle(
+        "Architecture C ($\\mathrm{Vol}_{5}^{3\\mathrm{EM}}$) Annular Union Window Family — Locked 1:1 Physical Scale (1 cm GSD)",
+        fontsize=12.2,
+        fontweight="bold",
         color="#1A202C",
-        linespacing=1.75,
-        bbox=dict(
-            boxstyle="round,pad=0.55",
-            facecolor="#F7FAFC",
-            edgecolor="#CBD5E0",
-            linewidth=1.1,
-        ),
-        transform=ax_formula.transAxes,
     )
+    saved.extend(
+        _save_multi_format(
+            fig_fam,
+            ARCHC_OUT_DIR,
+            "fig_win_ArchC_family_5configs",
+            include_pdf=True,
+        )
+    )
+    plt.close(fig_fam)
 
-    saved.extend(_save_multi_format(fig, ARCHC_OUT_DIR, ARCHC_SPEC.out_stem, include_pdf=True))
-    plt.close(fig)
-
-    # 2. Optional 1 x 2 Side-by-Side Comparison: Architecture C vs. Literature R-LRX / Local PCA
+    # 3. Optional 1 x 2 Side-by-Side Comparison: Architecture C0 vs. Literature R-LRX / Local PCA
     if RENDER_ARCHC_VS_RLRX_PAIR:
         rlrx_spec = spec_map["window_RLRX_PCA_lit"]
         pair_specs = [ARCHC_SPEC, rlrx_spec]
@@ -770,7 +1188,7 @@ def render_archc_schematics(spec_map: dict[str, WindowSpec]) -> list[Path]:
 
         sample_ratio = rlrx_spec.expected_omega / ARCHC_SPEC.expected_omega
         fig_pair.suptitle(
-            f"Matched 3×3 Core & 25×25 Guard (1 cm GSD): Architecture C ($|\\Omega|=104$) vs. "
+            f"Matched 3×3 Core & 25×25 Guard (1 cm GSD): Architecture C0 ($|\\Omega|=104$) vs. "
             f"R-LRX / Local PCA ($M=456$, {sample_ratio:.1f}× larger background sample)",
             fontsize=11.0,
             fontweight="bold",

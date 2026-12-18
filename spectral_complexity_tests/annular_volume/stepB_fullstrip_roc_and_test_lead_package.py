@@ -55,6 +55,10 @@ from hyspex_band_mask import (
     WL_MIN_NM,
     get_hyspex_clean_band_mask,
 )
+from standard_baselines_319b import (
+    DEFAULT_OUT_H5 as STANDARD_BASELINES_H5,
+    load_standard_baselines,
+)
 
 # Reuse verified 21-object registry, coordinate transform, GaussGM filter, and Tee logger
 from stepA_fullstrip_w13_and_target_audit import (
@@ -659,8 +663,10 @@ def plot_figB1_roc_and_froc(
         "W13_full_GausS2": ("#56B4E9", "--", 1.8),
         "W13_full_GausS3": ("#7570B3", ":", 1.8),
         "W17_full_GausS2": ("#D95F02", "-.", 1.8),
-        "R_LRX_lit": ("#E31A1C", "-", 2.0),
-        "PCA_res_lit": ("#444444", "--", 1.6),
+        "LRX_std": ("#E31A1C", "-", 2.1),
+        "PCA_res_std": ("#2D3748", "-", 1.8),
+        "R_LRX_lit": ("#FB9A99", "--", 1.4),
+        "PCA_res_lit": ("#999999", ":", 1.3),
     }
 
     fig, axes = plt.subplots(2, 3, figsize=(19.2, 11.2), constrained_layout=True)
@@ -1073,10 +1079,11 @@ def main() -> None:
         print("=" * 118)
         print(f"W13 Companion HDF5 (RO) : {OUT_W13_H5}")
         print(f"Reference HDF5 (RO)     : {EXISTING_FULLSTRIP_H5}")
+        print(f"Standard Baselines (RO) : {STANDARD_BASELINES_H5}")
         print(f"Raw HySpex HDF5 (RO)    : {H5_PATH}")
         print(f"Output Directory        : {OUT_ROC_DIR}")
 
-        for req_p in (OUT_W13_H5, EXISTING_FULLSTRIP_H5, H5_PATH):
+        for req_p in (OUT_W13_H5, EXISTING_FULLSTRIP_H5, STANDARD_BASELINES_H5, H5_PATH):
             if not req_p.exists():
                 raise FileNotFoundError(f"Required input file not found: {req_p}")
 
@@ -1096,6 +1103,10 @@ def main() -> None:
             sat_bool = hf_ref["masks/saturation_mask"][:] == 1
             ndvi = hf_ref["masks/ndvi"][:]
             rgb_full = hf_ref["masks/truecolor_rgb"][:]
+
+        std_bl = load_standard_baselines(STANDARD_BASELINES_H5, include_lw=False)
+        lrx_std = std_bl["LRX_std"]
+        pca_res_std = std_bl["PCA_res_std"]
 
         # Compute in-memory GaussGM_s1 (W_in=13) and GaussGM_s2 (W_in=17)
         t_gm = time.perf_counter()
@@ -1124,13 +1135,15 @@ def main() -> None:
             f"Clean H0 pixels: {int(h0_mask.sum()):,} px"
         )
 
-        # 3. Standardize all 7 detectors globally using clean non-saturated H0 median & IQR
+        # 3. Standardize all detectors globally using clean non-saturated H0 median & IQR
         det_raw_map: dict[str, tuple[np.ndarray, int]] = {
             "W13_full_Raw": (w13_raw, MIN_AREA_RAW_PX),
             "W13_full_GausS1": (w13_s1, MIN_AREA_GM_PX),
             "W13_full_GausS2": (w13_s2, MIN_AREA_GM_PX),
             "W13_full_GausS3": (w13_s3, MIN_AREA_GM_PX),
             "W17_full_GausS2": (w17_s2, MIN_AREA_GM_PX),
+            "LRX_std": (lrx_std, MIN_AREA_RAW_PX),
+            "PCA_res_std": (pca_res_std, MIN_AREA_RAW_PX),
             "R_LRX_lit": (rx_lit, MIN_AREA_RAW_PX),
             "PCA_res_lit": (pca_lit, MIN_AREA_RAW_PX),
         }
@@ -1176,7 +1189,7 @@ def main() -> None:
                 z_arr, h0_s, h0_mask, sat_bool, ndvi, pks_15, pks_19, min_area=min_area, pfa_sweep=pfa_froc
             )
 
-        print(f"Computed exact ROC + 30-threshold Cluster-Level FROC for 7 detectors in {time.perf_counter() - t_roc0:.2f}s")
+        print(f"Computed exact ROC + 30-threshold Cluster-Level FROC for {len(det_order)} detectors in {time.perf_counter() - t_roc0:.2f}s")
 
         # Print Part 1 ROC pAUC Summary Table
         print("\n--- PART 1A: Object-Level Partial ROC-AUC Summary (Normalized to [0, 1]) ---")
@@ -1200,7 +1213,7 @@ def main() -> None:
         conf_ids = {r["id"] for r in cohorts["N15_Confirmed"]}
         unconf_ids = {r["id"] for r in cohorts["N19_All_Identified"] if r["group"] == "unconfirmed_brush"}
         cand_primary_list = ["W13_full_GausS1", "W13_full_Raw", "W13_full_GausS2"]
-        eval_tiers_list = list(dict.fromkeys(cand_primary_list + ([PRIMARY_DETECTOR] if PRIMARY_DETECTOR != "AUTO" else []) + ["R_LRX_lit"]))
+        eval_tiers_list = list(dict.fromkeys(cand_primary_list + ([PRIMARY_DETECTOR] if PRIMARY_DETECTOR != "AUTO" else []) + ["LRX_std", "R_LRX_lit"]))
 
         tiers_by_det: dict[str, list[dict]] = {}
         for dn in eval_tiers_list:
@@ -1238,14 +1251,14 @@ def main() -> None:
             primary_det = PRIMARY_DETECTOR
             print(f"\n-> User-selected Primary Briefing Detector: {primary_det}")
 
-        # Print Operating Threshold Comparison Table (Primary B1 vs. R_LRX_lit)
-        print(f"\n--- PART 2: Operating Threshold Tiers ({primary_det} vs. R_LRX_lit) ---")
+        # Print Operating Threshold Comparison Table (Primary B1 vs. LRX_std & R_LRX_lit)
+        print(f"\n--- PART 2: Operating Threshold Tiers ({primary_det} vs. LRX_std & R_LRX_lit) ---")
         print(
             f"{'Detector':16s} | {'Tier':20s} | {'Tau Z':>7s} | {'P_FA,up':>9s} | {'Conf':>5s} | "
             f"{'Unconf':>6s} | {'Unk All':>7s} | {'NonGlint':>8s} | {'VegGlint':>8s} | Missed Confirmed"
         )
         print("-" * 124)
-        for dn in (primary_det, "R_LRX_lit"):
+        for dn in (primary_det, "LRX_std", "R_LRX_lit"):
             for tr in tiers_by_det[dn]:
                 miss_s = ",".join(tr["miss_conf"]) if tr["miss_conf"] else "None"
                 print(

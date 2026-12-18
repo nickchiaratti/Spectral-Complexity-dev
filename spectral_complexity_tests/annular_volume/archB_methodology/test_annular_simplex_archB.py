@@ -37,6 +37,15 @@ import numpy as np
 from numba import njit, prange
 from scipy.stats import kurtosis, wasserstein_distance
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from standard_baselines_319b import (
+    DEFAULT_OUT_H5 as STANDARD_BASELINES_H5,
+    load_standard_baselines,
+)
+
 
 # =============================================================================
 # TOP-OF-FILE TUNABLE CONSTANTS (1 cm GSD)
@@ -1203,8 +1212,8 @@ def plot_fig1_spatial_comparison(
     panels = [
         ("(a) True-Color RGB (~660/550/470 nm)", None, None),
         ("(b) Baseline 0: Raw Spectral Complexity log10(V_raw)", maps["log10_V_raw"], "log10(V_raw)"),
-        ("(c) Baseline 1: Regularized Local RX (R_LRX)", maps["R_LRX"], "Mahalanobis^2"),
-        ("(d) Baseline 2: Local PCA Residual (PCA_res)", maps["PCA_res"], "PCA_res"),
+        ("(c) Baseline 1: Standard Local RX (LRX_std, 319b)", maps["LRX_std"], "Mahalanobis^2"),
+        ("(d) Baseline 2: Standard Local PCA Residual (PCA_res_std, 319b)", maps["PCA_res_std"], "PCA_res_std"),
         ("(e) Architecture B2: Orthogonal Height (S_perp)", maps["S_perp"], "S_perp"),
         ("(f) Architecture B2 4-Quadrant (S_perp_quad)", maps["S_perp_quad"], "S_perp_quad"),
     ]
@@ -1290,8 +1299,8 @@ def plot_fig2_parity_and_conditioning(
     left_gs = outer[0].subgridspec(2, 2, hspace=0.28, wspace=0.22)
     hist_specs = [
         ("log10_V_raw", "Baseline 0: log10(V_raw)"),
-        ("R_LRX", "Baseline 1: R_LRX (Mahalanobis^2)"),
-        ("PCA_res", "Baseline 2: Local PCA Residual"),
+        ("LRX_std", "Baseline 1: LRX_std (Mahalanobis^2)"),
+        ("PCA_res_std", "Baseline 2: PCA_res_std (Unnormalized)"),
         ("S_perp", "Architecture B2: S_perp"),
     ]
     for idx, (key, title) in enumerate(hist_specs):
@@ -1607,8 +1616,8 @@ def plot_fig4_dirt_brush_transect(
     # Bottom panel: Robust-standardized profiles
     series_specs = [
         ("log10_V_raw", "log10(V_raw)", "#7F8C8D", 1.3, "--"),
-        ("R_LRX", "R_LRX", "#8E44AD", 1.4, "-."),
-        ("PCA_res", "PCA_res", "#2980B9", 1.5, ":"),
+        ("LRX_std", "LRX_std (319b)", "#8E44AD", 1.4, "-."),
+        ("PCA_res_std", "PCA_res_std (319b)", "#2980B9", 1.5, ":"),
         ("S_perp", "S_perp (Arch B2)", "#E74C3C", 2.1, "-"),
         ("S_perp_quad", "S_perp_quad (4-Quad)", "#F39C12", 1.9, "-"),
     ]
@@ -1675,16 +1684,13 @@ def main() -> None:
     )
     gh, gw = valid_grid.shape
 
-    # 3. Verify algebraic identities (Woodbury R-LRX & Gram-eigh PCA_res) + Numba JIT warmup
-    print("\nWarming up Numba JIT kernels and verifying algebraic identities...")
+    # 3. Numba JIT warmup for Architecture B kernels
+    print("\nWarming up Numba JIT kernels...")
     probe = eval_coords[:4]
     _ = run_vraw_baseline(cube_scaled, probe, VRAW_WIN, K_EM)
     _ = run_sperp_full_and_quad(cube_scaled, probe, dr_ring, dc_ring, q_ring, W_IN, K_EM, RUN_QUAD)
-    _ = run_rlrx_woodbury(cube_scaled, probe, dr_ring, dc_ring, W_IN, RX_REG_LAMBDA)
-    _ = run_pca_residual(cube_scaled, probe, dr_ring, dc_ring, W_IN, K_EM - 1)
-    verify_exact_identities(cube_scaled, eval_coords, dr_ring, dc_ring)
 
-    # 4. Run all detectors on the exact same valid evaluation grid (separately timed)
+    # 4. Run Architecture B detectors and load frozen 319b standard baselines for ROI slice
     runtimes: dict[str, float] = {}
 
     t0 = time.perf_counter()
@@ -1711,22 +1717,22 @@ def main() -> None:
         squad_lbg2_vec = np.full_like(sperp_vec, np.nan)
         runtimes["S_perp_quad"] = 0.0
 
-    t0 = time.perf_counter()
-    rlrx_vec = run_rlrx_woodbury(cube_scaled, eval_coords, dr_ring, dc_ring, W_IN, RX_REG_LAMBDA)
-    runtimes["R_LRX"] = time.perf_counter() - t0
-    print(f"Done Baseline 1 (R_LRX)      : {runtimes['R_LRX']:.2f}s")
-
-    t0 = time.perf_counter()
-    pca_vec = run_pca_residual(cube_scaled, eval_coords, dr_ring, dc_ring, W_IN, K_EM - 1)
-    runtimes["PCA_res"] = time.perf_counter() - t0
-    print(f"Done Baseline 2 (PCA_res)    : {runtimes['PCA_res']:.2f}s")
+    # Load frozen 319-band textbook baselines (LRX_std & PCA_res_std) for the exact ROI slice
+    std_bl = load_standard_baselines(STANDARD_BASELINES_H5, roi_slice=roi_bounds, include_lw=False)
+    lrx_std_roi = std_bl["LRX_std"]
+    pca_std_roi = std_bl["PCA_res_std"]
+    lrx_std_vec = lrx_std_roi[rows[eval_coords[:, 0]], cols[eval_coords[:, 1]]].astype(np.float64)
+    pca_std_vec = pca_std_roi[rows[eval_coords[:, 0]], cols[eval_coords[:, 1]]].astype(np.float64)
+    runtimes["LRX_std"] = float(std_bl["attrs"].get("runtime_LRX_std_sec", float("nan")))
+    runtimes["PCA_res_std"] = float(std_bl["attrs"].get("runtime_PCA_res_std_sec", float("nan")))
+    print(f"Loaded Frozen Baselines      : {STANDARD_BASELINES_H5} (LRX_std & PCA_res_std)")
 
     # Fail fast on unexpected NaNs inside evaluated valid grid
     for name, vec in [
         ("log10_V_raw", vraw_vec),
         ("S_perp", sperp_vec),
-        ("R_LRX", rlrx_vec),
-        ("PCA_res", pca_vec),
+        ("LRX_std", lrx_std_vec),
+        ("PCA_res_std", pca_std_vec),
     ]:
         n_bad = int(np.sum(~np.isfinite(vec)))
         if n_bad > 0:
@@ -1740,8 +1746,8 @@ def main() -> None:
 
     maps = {
         "log10_V_raw": _to_grid(vraw_vec),
-        "R_LRX": _to_grid(rlrx_vec),
-        "PCA_res": _to_grid(pca_vec),
+        "LRX_std": _to_grid(lrx_std_vec),
+        "PCA_res_std": _to_grid(pca_std_vec),
         "S_perp": _to_grid(sperp_vec),
         "L_bg": _to_grid(lbg_vec),
         "S_perp_quad": _to_grid(squad_lbg2_vec),
@@ -1766,7 +1772,7 @@ def main() -> None:
     )
 
     # 6. Quantitative metrics table across all detectors
-    eval_keys = ["log10_V_raw", "R_LRX", "PCA_res", "S_perp", "S_perp_quad", "S_perp_quad_smin2"]
+    eval_keys = ["log10_V_raw", "LRX_std", "PCA_res_std", "S_perp", "S_perp_quad", "S_perp_quad_smin2"]
     metrics: dict[str, dict[str, float]] = {}
     for k in eval_keys:
         metrics[k] = compute_method_metrics(maps[k], dirt_bg, brush_bg, dirt_zone)

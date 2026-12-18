@@ -56,6 +56,10 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from hyspex_band_mask import EXPECTED_CLEAN_BANDS, get_hyspex_clean_band_mask
+from standard_baselines_319b import (
+    DEFAULT_OUT_H5 as STANDARD_BASELINES_H5,
+    load_standard_baselines,
+)
 from stepA_fullstrip_w13_and_target_audit import (
     DIRT_R_NORTH,
     DIRT_R_SOUTH,
@@ -201,14 +205,20 @@ def run_part1_raw_roc(
     if len(dirt_targets) != 14:
         raise AssertionError(f"Expected 14 dirt targets (T1-T9 + L1-L5), got {len(dirt_targets)}")
 
-    # Precompute 13x13 max-pooled maps for R_LRX_lit and PCA_res_lit
+    # Precompute 13x13 max-pooled maps for standard & legacy baselines
+    z_lrx_std_m13 = box_max_pool_swath(z_maps["LRX_std"], swath_w13, MATCHED_BOX_SIZE)
+    z_pca_std_m13 = box_max_pool_swath(z_maps["PCA_res_std"], swath_w13, MATCHED_BOX_SIZE)
     z_rx_m13 = box_max_pool_swath(z_maps["R_LRX_lit"], swath_w13, MATCHED_BOX_SIZE)
     z_pca_m13 = box_max_pool_swath(z_maps["PCA_res_lit"], swath_w13, MATCHED_BOX_SIZE)
 
     eval_maps = {
         "B1_w13_raw": z_maps["B1_w13_raw"],
+        "LRX_std": z_maps["LRX_std"],
+        "PCA_res_std": z_maps["PCA_res_std"],
         "R_LRX_lit": z_maps["R_LRX_lit"],
         "PCA_res_lit": z_maps["PCA_res_lit"],
+        "LRX_std_max13": z_lrx_std_m13,
+        "PCA_res_std_max13": z_pca_std_m13,
         "R_LRX_max13": z_rx_m13,
         "PCA_res_max13": z_pca_m13,
     }
@@ -220,7 +230,7 @@ def run_part1_raw_roc(
     regimes = {
         "Full_Unfiltered": {
             "h0": h0_full,
-            "dets": ("B1_w13_raw", "R_LRX_lit", "PCA_res_lit"),
+            "dets": ("B1_w13_raw", "LRX_std", "PCA_res_std", "R_LRX_lit", "PCA_res_lit"),
             "cohorts": {
                 "N15_Confirmed": cohorts["N15_Confirmed"],
                 "N19_All_Identified": cohorts["N19_All_Identified"],
@@ -228,7 +238,7 @@ def run_part1_raw_roc(
         },
         "Non_Veg_Glint": {
             "h0": h0_nonglint,
-            "dets": ("B1_w13_raw", "R_LRX_lit", "PCA_res_lit"),
+            "dets": ("B1_w13_raw", "LRX_std", "PCA_res_std", "R_LRX_lit", "PCA_res_lit"),
             "cohorts": {
                 "N15_Confirmed": cohorts["N15_Confirmed"],
                 "N19_All_Identified": cohorts["N19_All_Identified"],
@@ -236,14 +246,14 @@ def run_part1_raw_roc(
         },
         "Dirt_Only": {
             "h0": h0_dirt,
-            "dets": ("B1_w13_raw", "R_LRX_lit", "PCA_res_lit"),
+            "dets": ("B1_w13_raw", "LRX_std", "PCA_res_std", "R_LRX_lit", "PCA_res_lit"),
             "cohorts": {
                 "N14_Dirt": dirt_targets,
             },
         },
         "Matched_13x13_Full": {
             "h0": h0_full,
-            "dets": ("B1_w13_raw", "R_LRX_max13", "PCA_res_max13"),
+            "dets": ("B1_w13_raw", "LRX_std_max13", "PCA_res_std_max13", "R_LRX_max13", "PCA_res_max13"),
             "cohorts": {
                 "N15_Confirmed": cohorts["N15_Confirmed"],
                 "N19_All_Identified": cohorts["N19_All_Identified"],
@@ -251,7 +261,7 @@ def run_part1_raw_roc(
         },
         "Matched_13x13_NonGlint": {
             "h0": h0_nonglint,
-            "dets": ("B1_w13_raw", "R_LRX_max13", "PCA_res_max13"),
+            "dets": ("B1_w13_raw", "LRX_std_max13", "PCA_res_std_max13", "R_LRX_max13", "PCA_res_max13"),
             "cohorts": {
                 "N15_Confirmed": cohorts["N15_Confirmed"],
                 "N19_All_Identified": cohorts["N19_All_Identified"],
@@ -820,15 +830,23 @@ def plot_figC1_raw_comparable_roc(roc_pkg: dict, out_path: Path) -> None:
     res = roc_pkg["results"]
     colors = {
         "B1_w13_raw": "#0072B2",
-        "R_LRX_lit": "#E31A1C",
-        "PCA_res_lit": "#333333",
-        "R_LRX_max13": "#E31A1C",
-        "PCA_res_max13": "#333333",
+        "LRX_std": "#E31A1C",
+        "PCA_res_std": "#2D3748",
+        "R_LRX_lit": "#FB9A99",
+        "PCA_res_lit": "#999999",
+        "LRX_std_max13": "#E31A1C",
+        "PCA_res_std_max13": "#2D3748",
+        "R_LRX_max13": "#FB9A99",
+        "PCA_res_max13": "#999999",
     }
     labels_short = {
         "B1_w13_raw": "B1_w13_raw (13×13)",
+        "LRX_std": "LRX_std (3×3)",
+        "PCA_res_std": "PCA_res_std (3×3)",
         "R_LRX_lit": "R_LRX_lit (3×3)",
         "PCA_res_lit": "PCA_res_lit (3×3)",
+        "LRX_std_max13": "LRX_std (13×13 max)",
+        "PCA_res_std_max13": "PCA_res_std (13×13 max)",
         "R_LRX_max13": "R_LRX_lit (13×13 max)",
         "PCA_res_max13": "PCA_res_lit (13×13 max)",
     }
@@ -1162,7 +1180,7 @@ def main() -> None:
         print("=" * 118)
         print("Subtask C: Raw Unfiltered ROC, Physical Feature Characterization & Unreliable GPS Reference Audit")
         print("=" * 118)
-        for req_p in (H5_PATH, OUT_W13_H5, EXISTING_FULLSTRIP_H5, GPS_XLSX_PATH, STEPB_CANDIDATE_CSV):
+        for req_p in (H5_PATH, OUT_W13_H5, EXISTING_FULLSTRIP_H5, STANDARD_BASELINES_H5, GPS_XLSX_PATH, STEPB_CANDIDATE_CSV):
             if not req_p.exists():
                 raise FileNotFoundError(f"Required read-only input not found: {req_p}")
 
@@ -1180,6 +1198,10 @@ def main() -> None:
             sat_bool = hf_ref["masks/saturation_mask"][:] == 1
             ndvi = hf_ref["masks/ndvi"][:]
             rgb_full = hf_ref["masks/truecolor_rgb"][:]
+
+        std_bl = load_standard_baselines(STANDARD_BASELINES_H5, include_lw=False)
+        lrx_std = std_bl["LRX_std"]
+        pca_res_std = std_bl["PCA_res_std"]
 
         H, W = swath_w13.shape
         if W != FULL_STRIP_WIDTH:
@@ -1201,7 +1223,13 @@ def main() -> None:
 
         # 3. Standardize raw unfiltered maps on clean non-saturated H0
         z_maps: dict[str, np.ndarray] = {}
-        for name, raw_arr in (("B1_w13_raw", b1_raw), ("R_LRX_lit", rx_lit), ("PCA_res_lit", pca_lit)):
+        for name, raw_arr in (
+            ("B1_w13_raw", b1_raw),
+            ("LRX_std", lrx_std),
+            ("PCA_res_std", pca_res_std),
+            ("R_LRX_lit", rx_lit),
+            ("PCA_res_lit", pca_lit),
+        ):
             zm, med, iqr = standardize_map_h0(raw_arr, h0_full, sat_bool)
             z_maps[name] = zm
             print(f"Standardized {name:12s} | H0_nonsat median = {med:.6g}, IQR = {iqr:.6g}")

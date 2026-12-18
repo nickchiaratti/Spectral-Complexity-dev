@@ -1,0 +1,42 @@
+============================================================================================================
+Full-Strip Architecture C Per-Pixel ROC & Cluster FROC Benchmark (319-Band HySpex, EVAL_STRIDE=1)
+============================================================================================================
+Output Directory : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc
+Cache HDF5       : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_fullstrip_319b.h5 (recompute=False)
+Include C0       : False
+
+--- Verified Architecture C Stencils ---
+  ArchC_g7_dD24_n8    : g=7, L=12, W_out=49, |Omega|=224, |U|=233, n*=8
+  ArchC_g8_dD14_n5    : g=8, L= 7, W_out=39, |Omega|=100, |U|=109, n*=5
+GPU Device         : NVIDIA GeForce RTX 3090
+
+--- PART 1: Full-Strip GPU Inference (7706 x 665, EVAL_STRIDE=1, 5 chunks, halo=26 px) ---
+  [Chunk 1/5] rows    0:1600 (761009 valid px) | elapsed= 22.4s
+  [Chunk 2/5] rows 1600:3200 (775982 valid px) | elapsed= 43.3s
+  [Chunk 3/5] rows 3200:4800 (762032 valid px) | elapsed= 64.2s
+  [Chunk 4/5] rows 4800:6400 (747149 valid px) | elapsed= 85.6s
+  [Chunk 5/5] rows 6400:7706 (599947 valid px) | elapsed=102.9s
+Saved Full-Strip Cache HDF5: F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_fullstrip_319b.h5 (39.7 MB)
+  ArchC_g7_dD24_n8    : GPU runtime = 52.91s
+  ArchC_g8_dD14_n5    : GPU runtime = 19.40s
+
+Common Valid H0    : 3,224,441 px (322.44 m²) | Non-Glint=3,155,990 | Dirt=338,895 | Brush=1,775,572
+
+--- PART 2B: Cluster-Level FROC (8-Connected, 15 px NMS, All & Non-Glint FA/m²) ---
+  ArchC_g7_dD24_n8    : 14/15 NG=  0.09/m² | 15/15 NG=  0.54/m² | 18/19 NG=  0.54/m² | 19/19 NG=  5.65/m²
+  ArchC_g8_dD14_n5    : 14/15 NG=  0.21/m² | 15/15 NG=  1.09/m² | 18/19 NG=  1.09/m² | 19/19 NG=  4.25/m²
+  R_LRX_lit           : 14/15 NG=  0.01/m² | 15/15 NG=  3.35/m² | 18/19 NG=  0.05/m² | 19/19 NG=  3.35/m²
+  PCA_res_lit         : 14/15 NG=  0.02/m² | 15/15 NG=  9.00/m² | 18/19 NG=  0.16/m² | 19/19 NG=  9.00/m²
+  B1_w13_raw          : 14/15 NG=  1.02/m² | 15/15 NG=  2.87/m² | 18/19 NG=  2.50/m² | 19/19 NG=  2.87/m²
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_roc_pauc_table.csv
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_per_target_pfa_audit.csv
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_cluster_froc_table.csv
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_regime_parity_table.csv
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\figR1_fullstrip_per_pixel_roc.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\figR2_cluster_froc_and_efficiency.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\figR3_per_target_pfa_waterfall_and_regime_parity.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\figR4_panoramic_heatmaps_archC_pair.png
+Figure rendering time : 6.64s
+
+Total wall-clock time : 153.69s
+Saved runtime summary : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\archC_fullstrip_roc_summary.txt

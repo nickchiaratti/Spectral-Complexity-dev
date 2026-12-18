@@ -1,0 +1,16 @@
+============================================================================================================
+3-Way Unknown Anomaly Contrast & Forensic Triage (Read-Only CPU, Zero GPU Recompute)
+============================================================================================================
+
+--- Mode B: Operational Threshold Unknown Cluster Counts ---
+  ArchC_g7_dD24_n8  : 14/15 NG=  32 ( 0.10/m²) | 15/15 NG= 175 | 18/19 NG= 175
+  R_LRX_lit         : 14/15 NG=   3 ( 0.01/m²) | 15/15 NG=1014 | 18/19 NG=  15
+  PCA_res_lit       : 14/15 NG=   5 ( 0.02/m²) | 15/15 NG=2748 | 18/19 NG=  47
+Loaded GPS Excel Sheet1 (header=None): 167 total rows, dropped 28 NaN-label rows -> 139 labeled points.
+
+In-swath unverified GPS points (non-R4): 16 (R4 median shift Δr=-3.60, Δc=-0.60 cm)
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\unknown_forensics\unknown_3way_master_catalog.csv (216 rows)
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\unknown_forensics\unknown_gps11_unverified_audit.csv (16 rows)
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\unknown_forensics\unknown_forensic_summary_table.csv (7 rows)
+
+Completed in 137.95s. All outputs in: F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\fullstrip_roc\unknown_forensics

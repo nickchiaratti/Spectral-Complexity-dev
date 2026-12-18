@@ -1,0 +1,59 @@
+========================================================================================================
+Architecture C Guard-Spacing Sweep & PSF/Profile Evaluation (19 Verified Chips, 319-Band HySpex)
+========================================================================================================
+GPU Device              : NVIDIA GeForce RTX 3090
+Raw HySpex HDF5         : C:\satelliteImagery\hyspex\20250910_GE18\dual\10092025_ge18_1cm_3_01_Mjolnir_float32_geo_VS620.h5
+Output Directory        : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep
+INCLUDE_FIXED_N_CONTROL : True
+Spectral Bands          : 319 retained (from 319 raw, tag='clean319', scaling=1/sqrt(319))
+Strip Dimensions        : 7706 x 665 | fillvalue=-1.0
+
+Verified 77 (Config, W_guard) stencils across W_guard = 15..35:
+  Config     |   15   17   19   21   23   25   27   29   31   33   35
+  -------------------------------------------------------------------
+  C0         |   64   72   80   88   96  104  112  120  128  136  144
+  C1a        |   12   12   12   12   12   12   12   12   12   12   12
+  C1b        |   12   12   12   12   12   12   12   12   12   12   12
+  C2         |   16   16   16   24   24   24   24   24   32   32   32
+  C3         |   12   12   12   12   16   16   16   20   20   20   24
+  C2_fix24   |   24   24   24   24   24   24   24   24   24   24   24
+  C3_fix16   |   16   16   16   16   16   16   16   16   16   16   16
+
+Loaded 19 x (319, 95, 95) target slabs to GPU in 5.99s.
+  Reference 319b R_LRX_lit  : loaded (19/19 chips)
+  Reference 319b PCA_res_lit: loaded (19/19 chips)
+  Reference 319b B1_w13_raw : loaded (19/19 chips)
+  Completed C0         across 11 guard widths x 19 chips in 3.73s
+  Completed C1a        across 11 guard widths x 19 chips in 1.47s
+  Completed C1b        across 11 guard widths x 19 chips in 1.57s
+  Completed C2         across 11 guard widths x 19 chips in 1.72s
+  Completed C3         across 11 guard widths x 19 chips in 1.56s
+  Completed C2_fix24   across 11 guard widths x 19 chips in 1.74s
+  Completed C3_fix16   across 11 guard widths x 19 chips in 1.66s
+Total GPU sweep time: 13.45s
+
+--- BU3 Near-Swath-Edge Valid Omega Fraction Audit (Threshold >= 75% and >= 6 px) ---
+  Config     |     15     17     19     21     23     25     27     29     31     33     35
+  ------------------------------------------------------------------------------------------
+  C0         | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%  97.9%
+  C1a        | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%
+  C1b        | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%
+  C2         | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%  96.9%
+  C3         | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%
+  C2_fix24   | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%  95.8%
+  C3_fix16   | 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0% 100.0%
+
+--- Self-Contamination Clearance Summary (Min W_guard Reaching >= 95% of Max Centroid S) ---
+  primary_dirt_nonsat  -> C0:W_g>=15 | C1a:W_g>=25 | C1b:W_g>=27 | C2:W_g>=15 | C3:W_g>=15
+  larger_dirt          -> C0:W_g>=25 | C1a:W_g>=25 | C1b:W_g>=27 | C2:W_g>=25 | C3:W_g>=29
+  brush                -> C0:W_g>=29 | C1a:W_g>=27 | C1b:W_g>=29 | C2:W_g>=29 | C3:W_g>=31
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\archC_guard_sweep_per_target.csv
+Saved CSV : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\archC_guard_sweep_cohort_summary.csv
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\figG1_guard_sweep_curves_by_cohort.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\figG2_1d_profile_sweeps_by_config.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\figG3_2d_psf_evolution_grid.png
+Saved Fig : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\figG4_annulus_count_vs_guard_decoupling.png
+Figure rendering time: 6.47s
+
+Total wall-clock runtime: 26.44s
+Saved runtime summary  : F:\Resilio\IMGS 890 Research\Spectral-Complexity-dev\spectral_complexity_tests\annular_volume\archC_methodology\guard_sweep\archC_guard_sweep_summary.txt
